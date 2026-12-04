@@ -112,15 +112,14 @@ function series(range) {
 }
 
 function bars(svg, points, key, step) {
-  const W = 900, H = 160, pad = 18, n = points.length;
+  const W = svg.clientWidth || 900, H = 160, pad = 18, n = points.length;
   const max = Math.max(1, ...points.map((p) => p[key]));
   const w = W / n;
   const label = (t) => step === "hour"
     ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
-  const every = Math.ceil(n / 8);
+  const every = Math.ceil(n / Math.max(2, Math.floor(W / 80)));
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.setAttribute("preserveAspectRatio", "none");
   svg.innerHTML = `<line x1="0" x2="${W}" y1="${H - pad}" y2="${H - pad}"/>` + points.map((p, i) => {
     const h = (p[key] / max) * (H - pad - 14);
     return `<rect class="bar" x="${i * w + w * 0.12}" y="${H - pad - h}" width="${w * 0.76}" height="${h}">` +
@@ -130,6 +129,7 @@ function bars(svg, points, key, step) {
 }
 
 function show(range) {
+  current = range;
   for (const b of document.querySelectorAll(".range button")) b.setAttribute("aria-pressed", b.dataset.range === range);
   const { total, points, step } = series(range);
   for (const k of Object.keys(total)) document.getElementById(k).textContent = fmt.format(Math.round(total[k]));
@@ -143,6 +143,9 @@ function say(text) {
   s.textContent = text;
   s.hidden = !text;
 }
+
+let current = "week";
+addEventListener("resize", () => show(current));
 
 document.querySelector(".range").addEventListener("click", (e) => {
   if (e.target.dataset.range) show(e.target.dataset.range);
