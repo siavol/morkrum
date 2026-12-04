@@ -174,5 +174,15 @@ document.querySelector(".range").addEventListener("click", (e) => {
   show(range);
 })();
 </script>
+<!-- Cloudflare Web Analytics: page views only, no cookies. Only on the live site, so specs and previews are not counted. -->
+<script>
+  if (location.hostname === "morkrum.siavol.workers.dev") {
+    const s = document.createElement("script");
+    s.type = "module";
+    s.src = "https://static.cloudflareinsights.com/beacon.min.js";
+    s.dataset.cfBeacon = JSON.stringify({ token: "30f3299ce8da4f9b94cec9218e2032a2" });
+    document.body.append(s);
+  }
+</script>
 </body>
 </html>

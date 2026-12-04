@@ -60,6 +60,9 @@ names, no names of people, no text. `/api/stats` reads them back through the Ana
 with the `STATS_TOKEN` secret (an API token with *Account → Account Analytics → Read*) and caches
 the answer for 5 minutes. Analytics Engine keeps data for 3 months.
 
+Page views (all visitors, countries, browsers, referrers; no cookies) are in Cloudflare Web
+Analytics. The beacon loads only on `morkrum.siavol.workers.dev`, so specs and previews are not counted.
+
 ## CI and deploy
 
 `.github/workflows/ci.yml`: every pull request and push runs the type check and all specs and uploads
