@@ -7,7 +7,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit",
-    "test": "cucumber-js"
+    "test": "cucumber-js",
+    "icons": "node scripts/icons.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261202.1",

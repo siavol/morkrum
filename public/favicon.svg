@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Morkrum: a piece of punched tape. Each row of holes is one letter,
+       in the ink of the person who typed it; the small holes are the sprocket feed. -->
+  <rect width="32" height="32" rx="7" fill="#0e1116"/>
+  <g>
+    <circle cx="6" cy="7" r="2.5" fill="#ff7b72"/><circle cx="21" cy="7" r="2.5" fill="#ff7b72"/><circle cx="26.5" cy="7" r="2.5" fill="#ff7b72"/>
+    <circle cx="11.5" cy="13" r="2.5" fill="#79b8ff"/><circle cx="26.5" cy="13" r="2.5" fill="#79b8ff"/>
+    <circle cx="6" cy="19" r="2.5" fill="#56d68f"/><circle cx="11.5" cy="19" r="2.5" fill="#56d68f"/>
+    <circle cx="11.5" cy="25" r="2.5" fill="#ffb05a"/><circle cx="21" cy="25" r="2.5" fill="#ffb05a"/><circle cx="26.5" cy="25" r="2.5" fill="#ffb05a"/>
+  </g>
+  <g fill="#4a5260">
+    <circle cx="16.25" cy="7" r="1.1"/><circle cx="16.25" cy="13" r="1.1"/><circle cx="16.25" cy="19" r="1.1"/><circle cx="16.25" cy="25" r="1.1"/>
+  </g>
+</svg>
