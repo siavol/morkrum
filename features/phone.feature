@@ -53,3 +53,10 @@ Feature: Typing from a phone
     And Krum taps the sheet and the keyboard covers the bottom half of the screen
     And Krum taps the sheet and types "still here"
     Then Krum sees the header and the line being typed above the keyboard
+
+  Scenario: Resizing the window does not lose your place
+    Given Morton is in a new room on a desktop
+    When Morton types a long letter of 30 lines
+    And Morton scrolls back to the top of the sheet
+    And Morton makes the window shorter
+    Then Morton still sees the top of the sheet

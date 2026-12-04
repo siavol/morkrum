@@ -490,3 +490,19 @@ Then("{word} sees the header and the line being typed above the keyboard", async
   });
   expect(seen, "header and caret inside the visible area").toEqual({ header: true, caret: true });
 });
+
+When("{word} scrolls back to the top of the sheet", async function (name) {
+  const page = this.page(name);
+  await page.locator("#scroller").evaluate((el) => { el.scrollTop = 0; });
+});
+
+When("{word} makes the window shorter", async function (name) {
+  const page = this.page(name);
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width, height: height - 100 });
+  await page.waitForTimeout(400);
+});
+
+Then("{word} still sees the top of the sheet", async function (name) {
+  await expect.poll(() => this.page(name).locator("#scroller").evaluate((el) => el.scrollTop)).toBe(0);
+});

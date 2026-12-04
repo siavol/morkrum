@@ -533,9 +533,19 @@ function room(name) {
   // with it. So the room follows the visible part of the screen itself, and
   // the line being typed stays just above the keyboard.
   const vv = window.visualViewport, roomEl = $("room");
+  let lastHeight = vv ? vv.height : 0;
   function fit() {
-    if (!vv || Math.abs(vv.scale - 1) > 0.01) return;  // pinch zoom: leave it alone
-    const stick = atBottom() || document.activeElement === input;
+    if (!vv) return;
+    if (Math.abs(vv.scale - 1) > 0.01) {  // pinch zoom: hand the layout back to the browser
+      roomEl.style.height = roomEl.style.transform = "";
+      return;
+    }
+    // Jump to the line being typed only when the keyboard opens over it;
+    // otherwise keep the reader where they were, as print() does.
+    const keyboardOpened = vv.height < lastHeight - 1 && document.activeElement === input &&
+      matchMedia("(pointer: coarse)").matches;  // a touch screen: not just a shorter window
+    lastHeight = vv.height;
+    const stick = atBottom() || keyboardOpened;
     if (window.scrollY) window.scrollTo(0, 0);
     roomEl.style.height = `${vv.height}px`;
     roomEl.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : "";
