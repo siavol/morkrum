@@ -48,9 +48,11 @@ seconds. What people type is never logged. Locally, `wrangler dev` prints the sa
 ## CI and deploy
 
 `.github/workflows/ci.yml`: every pull request and push runs the type check and all specs and uploads
-the report. A push to `main` that passes deploys with `cloudflare/wrangler-action` and runs the
+the report to GitHub Pages: `https://siavol.github.io/morkrum/reports/pr-<n>/` for a pull request
+(linked in a PR comment) and `…/reports/main/` for main. A push to `main` that passes deploys with `cloudflare/wrangler-action` and runs the
 `@smoke` specs against the live URL. It needs two repository secrets:
 `CLOUDFLARE_API_TOKEN` (token from the "Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
+For the reports, GitHub Pages must serve the `gh-pages` branch (Settings → Pages → Deploy from a branch).
 
 ## Run
 
