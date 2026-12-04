@@ -15,7 +15,6 @@ every key you press prints for everyone right away.
 4. No Backspace. Typos are part of the conversation.
 5. Click your name to rename yourself. Everyone prints in their own ink.
 
-Go quiet for a couple of minutes and the sheet stamps the time.
 Sheets stay around for 30 days after the last keystroke, so you can come back later and carry on.
 
 ## Why "Morkrum"?
