@@ -167,3 +167,74 @@ Then("{word} no longer sees a hint", async function (name) {
   await expect(page.locator("#alone")).toBeHidden();
   await expect(page.locator("#empty")).toBeHidden();
 });
+
+// ---- Phone keyboards that compose words --------------------------------------
+// Gboard and similar keyboards send each letter as an update to a word "in
+// composition", committed only on space or Enter. Chromium's IME input
+// reproduces exactly those events.
+
+async function ime(world, name) {
+  const p = world.people.get(name);
+  p.cdp ??= await p.context.newCDPSession(p.page);
+  return p.cdp;
+}
+
+When("{word} taps the sheet and starts a word {string} on the phone keyboard", async function (name, word) {
+  const page = this.page(name);
+  await page.locator("#scroller").tap();
+  const cdp = await ime(this, name);
+  let part = "";
+  for (const ch of word) {
+    part += ch;
+    await cdp.send("Input.imeSetComposition", { text: part, selectionStart: part.length, selectionEnd: part.length });
+    await page.waitForTimeout(TYPING_DELAY);
+  }
+  this.composing = word;
+});
+
+Then("{word} sees the sheet {string} before {word} finishes the word", async function (viewer, text, _typist) {
+  await expect.poll(() => sheetText(this.page(viewer))).toBe(text);
+});
+
+When("{word} finishes the word with a space", async function (name) {
+  const cdp = await ime(this, name);
+  await cdp.send("Input.insertText", { text: this.composing + " " });
+  await this.page(name).waitForTimeout(300);
+});
+
+When(/^the phone keyboard corrects the word to "([^"]*)" as \w+ presses (?:space|"[^"]*")$/, async function (text) {
+  const [name] = [...this.people.entries()].find(([, p]) => p.cdp);
+  const cdp = await ime(this, name);
+  await cdp.send("Input.insertText", { text });
+  await this.page(name).waitForTimeout(300);
+});
+
+// ---- Leaving a room -----------------------------------------------------------
+
+When("{word} clicks {string} in the header", async function (name, label) {
+  await this.page(name).locator("header").getByRole("link", { name: label }).click();
+});
+
+When("{word} tabs to {string} in the header and presses Enter", async function (name, label) {
+  const page = this.page(name);
+  const link = page.locator("header").getByRole("link", { name: label });
+  for (let i = 0; i < 10 && !(await link.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+});
+
+When("{word} taps {string} in the header", async function (name, label) {
+  await this.page(name).locator("header").getByRole("link", { name: label }).tap();
+});
+
+Then("{word} is on the home page", async function (name) {
+  const page = this.page(name);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "New sheet" })).toBeVisible();
+});
+
+Then("Who's here shows only {word} to {word}", async function (who, viewer) {
+  await expect(this.page(viewer).locator("#who .u")).toHaveText([`${who} (you)`]);
+});
