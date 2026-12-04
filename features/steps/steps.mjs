@@ -238,3 +238,25 @@ Then("{word} is on the home page", async function (name) {
 Then("Who's here shows only {word} to {word}", async function (who, viewer) {
   await expect(this.page(viewer).locator("#who .u")).toHaveText([`${who} (you)`]);
 });
+
+// ---- Source code ------------------------------------------------------------
+
+Then("the visitor sees a {string} link to {string}", async function (label, url) {
+  const link = this.page("visitor").getByRole("link", { name: label });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", url);
+});
+
+Then("{word} sees a {string} link to {string} in the header", async function (name, label, url) {
+  const link = this.page(name).locator("header").getByRole("link", { name: label });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", url);
+});
+
+Then("{word} sees the GitHub mark on the same row as the Share button", async function (name) {
+  const page = this.page(name);
+  const gh = await page.locator("header .gh").boundingBox();
+  const share = await page.locator("#share").boundingBox();
+  const mid = (b) => b.y + b.height / 2;
+  expect(Math.abs(mid(gh) - mid(share))).toBeLessThan(4);
+});
