@@ -68,6 +68,14 @@
   /* The dashed edge marks column 72. */
   #sheet { max-width: calc(72ch + 9px); margin: 0 auto; padding-right: 8px; border-right: 1px dashed #232a34;
     font: 16px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; flex: 1 0 auto; width: 100%; }
+  /* After a pause the machine prints the time between lines. The time is drawn
+     from data-time, so it is not part of the sheet's text. */
+  #sheet .stamp { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding-left: 30px;
+    font: 500 12px/1.4 var(--mono); color: var(--muted); white-space: nowrap;
+    background: linear-gradient(var(--line), var(--line)) left center / 18px 1px no-repeat; }
+  #sheet .stamp::before { content: attr(data-time); }
+  #sheet .stamp::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  #sheet .stamp:first-child { margin-top: 0; }
   #sheet span.new { animation: glow 1.1s ease-out; }
   @keyframes glow { from { filter: brightness(1.8); text-shadow: 0 0 10px currentColor; } to { filter: none; text-shadow: none; } }
   #caret { display: inline-block; width: 0.6em; height: 1.15em; vertical-align: text-bottom;
@@ -190,6 +198,10 @@ function room(name) {
   const users = new Map();     // id -> {name, ink, here}
   const MAX_STROKES = 50000;   // same as the server: older lines fall off the top
   let strokes = 0;
+  // Silence that earns a time mark. ?pause=<seconds> shortens it, for the specs.
+  const PAUSE = (Number(new URLSearchParams(location.search).get("pause")) || 120);
+  let lastTime = null;         // server time of the last stroke, in seconds
+  let lineHead = null;         // first letter of the line being typed, if any
   const inkOf = (u) => `var(--ink-${u.ink})`;
   let editing = false;
 
@@ -295,44 +307,90 @@ function room(name) {
   function atBottom() {
     return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
   }
-  function stroke(u, k, frag, fresh) {
+  const hhmm = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  function clock(t) {
+    const d = new Date(t * 1000);
+    const today = d.toDateString() === new Date().toDateString();
+    return today ? d.toLocaleTimeString([], hhmm)
+      : d.toLocaleString([], { month: "short", day: "numeric", ...hhmm });
+  }
+  function timeMark(t) {
+    const mark = document.createElement("div");
+    mark.className = "stamp";
+    mark.dataset.time = clock(t);
+    mark.setAttribute("role", "separator");
+    mark.setAttribute("aria-label", mark.dataset.time);
+    return mark;
+  }
+  // Puts one stroke just before the caret, wherever the caret is (sheet or fragment).
+  function stroke(u, k, t, fresh) {
+    const at = caret.parentNode;
+    // The first letter, and the first after a pause, get a time mark. It always
+    // goes between lines: a pause mid-line puts it above that line.
+    if (t && (lastTime === null || t - lastTime >= PAUSE)) {
+      const mark = timeMark(t);
+      const before = lineHead?.parentNode === at ? lineHead : caret;
+      // One mark per gap between lines: a second pause on the same line updates it.
+      const prev = before.previousSibling;
+      if (prev?.classList?.contains("stamp")) prev.replaceWith(mark);
+      else at.insertBefore(mark, before);
+    }
+    if (t) lastTime = t;
+    if (k === "\n") { at.insertBefore(document.createTextNode("\n"), caret); lineHead = null; return; }
     const user = users.get(u);
-    if (k === "\n") { frag.append("\n"); return; }
     const span = document.createElement("span");
     span.textContent = k;
     span.dataset.u = u;
+    if (t) span.dataset.t = t;
     if (fresh) span.className = "new";
     if (user) span.style.color = inkOf(user);
-    frag.append(span);
+    at.insertBefore(span, caret);
+    lineHead ??= span;
   }
-  function print(u, k) {
+  function print(u, k, t) {
     const stick = atBottom();
-    const frag = document.createDocumentFragment();
-    stroke(u, k, frag, true);
-    sheet.insertBefore(frag, caret);
+    stroke(u, k, t, true);
     const user = users.get(u);
     if (user) caret.style.color = inkOf(user);  // the print head takes the last typist's ink
     typing(u);
     // Each stroke is one node; drop the oldest past the limit, as the server does.
-    for (strokes++; strokes > MAX_STROKES; strokes--) sheet.firstChild.remove();
+    // Time marks go with them but do not count.
+    let pruned = false;
+    for (strokes++; strokes > MAX_STROKES; pruned = true) {
+      const old = sheet.firstChild;
+      old.remove();
+      if (!old.classList?.contains("stamp")) strokes--;
+    }
+    if (pruned) {
+      // Keep the top of the sheet as a newcomer's replay shows it: a mark
+      // above the first letter, and a line head that is still on the sheet.
+      const first = sheet.querySelector("span[data-u]");
+      if (lineHead && !lineHead.isConnected) lineHead = first;
+      if (first?.dataset.t && !sheet.firstChild.classList?.contains("stamp")) {
+        sheet.prepend(timeMark(+first.dataset.t));
+      }
+    }
     if (strokes === 1) hint();
     if (stick) scroller.scrollTop = scroller.scrollHeight;
   }
   function reprint(log) {
     const frag = document.createDocumentFragment();
-    for (const [, u, k] of log) stroke(u, k, frag);
-    strokes = log.length;
     frag.append(caret);
+    lastTime = null; lineHead = null;
+    for (const [, u, k, t] of log) stroke(u, k, t);
+    strokes = log.length;
     sheet.replaceChildren(frag);
     const last = log.length && users.get(log[log.length - 1][1]);
     caret.style.color = last ? inkOf(last) : "var(--fg)";
     hint();
     scroller.scrollTop = scroller.scrollHeight;
   }
-  // Hover a letter to see who typed it.
+  // Hover a letter to see who typed it, and when.
   sheet.addEventListener("mouseover", (e) => {
-    const u = e.target.dataset && e.target.dataset.u;
-    if (u) e.target.title = users.get(+u)?.name ?? "";
+    const d = e.target.dataset;
+    if (!d || !d.u) return;
+    const name = users.get(+d.u)?.name ?? "";
+    e.target.title = d.t ? `${name} · ${clock(+d.t)}` : name;
   });
 
   // Connection
@@ -349,7 +407,7 @@ function room(name) {
     };
   }
   function onMessage(m) {
-    if (m.k !== undefined) return print(m.u, m.k);
+    if (m.k !== undefined) return print(m.u, m.k, m.t);
     if (m.hello) {
       retry = 0;
       setLine("On line", true);
