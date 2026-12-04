@@ -139,8 +139,16 @@ Then("Who's here shows {string} and {string} to {word}", async function (a, b, n
   await expect(this.page(name).locator("#who .u")).toHaveText([a, b]);
 });
 
+// The tooltip is "<name> · <time>"; these check the name part.
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 Then("{word} sees the tooltip {string}", async function (name, tooltip) {
-  await expect(this.page(name).locator("#sheet span[title]").first()).toHaveAttribute("title", tooltip);
+  await expect(this.page(name).locator("#sheet span[title]").first())
+    .toHaveAttribute("title", new RegExp(`^${esc(tooltip)}( · .+)?$`));
+});
+
+Then("{word} sees the tooltip {string} with the time", async function (name, tooltip) {
+  await expect(this.page(name).locator("#sheet span[title]").first())
+    .toHaveAttribute("title", new RegExp(`^${esc(tooltip)} · \\d{2}:\\d{2}$`));
 });
 
 Then("the letters {string} are in the colour {word} sees for them", async function (letters, viewer) {
@@ -207,6 +215,52 @@ When("the phone keyboard corrects the word to {string}", async function (text) {
   const cdp = await ime(this, name);
   await cdp.send("Input.insertText", { text });
   await this.page(name).waitForTimeout(300);
+});
+
+// ---- Time marks ---------------------------------------------------------------
+
+Given("{word} and {word} are in a new room where a pause is {int} seconds", async function (a, b, s) {
+  this.newRoom(`?pause=${s}`);
+  await this.join(a);
+  await this.join(b);
+});
+
+Given("{word} is in a new room where a pause is {int} seconds", async function (name, s) {
+  this.newRoom(`?pause=${s}`);
+  await this.join(name);
+});
+
+When("nobody types for {int} seconds", async function (s) {
+  await new Promise((r) => setTimeout(r, s * 1000));
+});
+
+Then("{word} sees {int} time mark(s)", async function (name, n) {
+  const marks = this.page(name).locator("#sheet .stamp");
+  await expect(marks).toHaveCount(n);
+  for (const t of await marks.evaluateAll((els) => els.map((el) => el.dataset.time))) {
+    expect(t).toMatch(/^\d{2}:\d{2}$/);
+  }
+});
+
+// The text from a mark to the end of that line.
+const lineAfter = (mark) => {
+  let text = "";
+  for (let n = mark.nextSibling; n && n.textContent !== "\n" && !n.classList?.contains("stamp"); n = n.nextSibling) {
+    text += n.textContent;
+  }
+  return text;
+};
+
+Then("the time mark is above the line {string}", async function (line) {
+  for (const [, { page }] of this.people) {
+    await expect.poll(() => page.locator("#sheet .stamp").first().evaluate(lineAfter)).toBe(line);
+  }
+});
+
+Then("the last time mark is above the line {string}", async function (line) {
+  for (const [, { page }] of this.people) {
+    await expect.poll(() => page.locator("#sheet .stamp").last().evaluate(lineAfter)).toBe(line);
+  }
 });
 
 // ---- Leaving a room -----------------------------------------------------------
