@@ -71,7 +71,7 @@
   /* After a pause the machine prints the time between lines. The time is drawn
      from data-time, so it is not part of the sheet's text. */
   #sheet .stamp { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding-left: 30px;
-    font: 500 12px/1.4 var(--mono); color: #5d6778; white-space: nowrap;
+    font: 500 12px/1.4 var(--mono); color: var(--muted); white-space: nowrap;
     background: linear-gradient(var(--line), var(--line)) left center / 18px 1px no-repeat; }
   #sheet .stamp::before { content: attr(data-time); }
   #sheet .stamp::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -303,17 +303,21 @@ function room(name) {
     return today ? d.toLocaleTimeString([], hhmm)
       : d.toLocaleString([], { month: "short", day: "numeric", ...hhmm });
   }
+  function timeMark(t) {
+    const mark = document.createElement("div");
+    mark.className = "stamp";
+    mark.dataset.time = clock(t);
+    mark.setAttribute("role", "separator");
+    mark.setAttribute("aria-label", mark.dataset.time);
+    return mark;
+  }
   // Puts one stroke just before the caret, wherever the caret is (sheet or fragment).
   function stroke(u, k, t, fresh) {
     const at = caret.parentNode;
     // The first letter, and the first after a pause, get a time mark. It always
     // goes between lines: a pause mid-line puts it above that line.
     if (t && (lastTime === null || t - lastTime >= PAUSE)) {
-      const mark = document.createElement("div");
-      mark.className = "stamp";
-      mark.dataset.time = clock(t);
-      mark.setAttribute("role", "separator");
-      mark.setAttribute("aria-label", mark.dataset.time);
+      const mark = timeMark(t);
       const before = lineHead?.parentNode === at ? lineHead : caret;
       // One mark per gap between lines: a second pause on the same line updates it.
       const prev = before.previousSibling;
@@ -340,10 +344,20 @@ function room(name) {
     typing(u);
     // Each stroke is one node; drop the oldest past the limit, as the server does.
     // Time marks go with them but do not count.
-    for (strokes++; strokes > MAX_STROKES;) {
+    let pruned = false;
+    for (strokes++; strokes > MAX_STROKES; pruned = true) {
       const old = sheet.firstChild;
       old.remove();
       if (!old.classList?.contains("stamp")) strokes--;
+    }
+    if (pruned) {
+      // Keep the top of the sheet as a newcomer's replay shows it: a mark
+      // above the first letter, and a line head that is still on the sheet.
+      const first = sheet.querySelector("span[data-u]");
+      if (lineHead && !lineHead.isConnected) lineHead = first;
+      if (first?.dataset.t && !sheet.firstChild.classList?.contains("stamp")) {
+        sheet.prepend(timeMark(+first.dataset.t));
+      }
     }
     if (strokes === 1) hint();
     if (stick) scroller.scrollTop = scroller.scrollHeight;
