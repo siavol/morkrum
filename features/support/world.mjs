@@ -53,6 +53,7 @@ class SheetWorld extends World {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE_URL });
     // `stats` stands in for the usage data Cloudflare would return.
     if (stats) await context.route("**/api/stats", (route) => route.fulfill({ json: stats }));
+    if (phone) await context.addInitScript(overlayKeyboard);
     const page = await context.newPage();
     await page.goto(BASE_URL + path);
     this.people.set(name, { context, page });
@@ -112,4 +113,33 @@ function startWrangler() {
 function phoneOptions() {
   const { defaultBrowserType, ...phone } = devices["Pixel 7"];
   return phone;
+}
+
+// Safari and in-app browsers (X, Instagram...) don't shrink the page when the
+// on-screen keyboard opens: it covers the bottom of the page, and the browser
+// pans the page up so the focused field is visible. Headless Chromium has no
+// keyboard, so this stands in for one: `window.openKeyboard(fraction)` makes
+// the visible area (window.visualViewport) shorter and panned, as those
+// browsers do, while the page's own size stays the same.
+function overlayKeyboard() {
+  const real = window.visualViewport;
+  const fake = new EventTarget();
+  let keyboard = 0;
+  Object.defineProperties(fake, {
+    width: { get: () => real.width },
+    height: { get: () => real.height - keyboard },
+    offsetLeft: { get: () => 0 },
+    offsetTop: { get: () => keyboard },   // panned up by the keyboard's height
+    pageLeft: { get: () => window.scrollX },
+    pageTop: { get: () => window.scrollY + keyboard },
+    scale: { get: () => 1 },
+    onresize: { value: null, writable: true },
+    onscroll: { value: null, writable: true },
+  });
+  Object.defineProperty(window, "visualViewport", { get: () => fake, configurable: true });
+  window.openKeyboard = (fraction) => {
+    keyboard = Math.round(real.height * fraction);
+    fake.dispatchEvent(new Event("resize"));
+    fake.dispatchEvent(new Event("scroll"));
+  };
 }
