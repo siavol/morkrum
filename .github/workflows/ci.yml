@@ -1,0 +1,68 @@
+name: CI
+
+# Every pull request and every push to main runs the specs.
+# A push to main that passes them deploys to Cloudflare and runs the smoke specs
+# against the live site.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm test
+      - name: Upload the specs report (with screenshots)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: specs-report
+          path: reports/
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy to Cloudflare Workers
+        id: deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke specs against the live site
+        run: npm test -- --tags @smoke --format html:reports/smoke.html
+        env:
+          BASE_URL: ${{ steps.deploy.outputs.deployment-url }}
+      - name: Upload the smoke report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: smoke-report
+          path: reports/

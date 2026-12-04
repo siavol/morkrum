@@ -1,0 +1,19 @@
+{
+  "name": "morkrum",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A shared-sheet chat modeled on linked teletypes",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "tsc --noEmit",
+    "test": "cucumber-js"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261202.1",
+    "@cucumber/cucumber": "^13.3.0",
+    "@playwright/test": "^1.65.2",
+    "typescript": "^5.9.0",
+    "wrangler": "^4.171.0"
+  }
+}

@@ -1,0 +1,107 @@
+import { spawn } from "node:child_process";
+import {
+  setWorldConstructor, World, BeforeAll, AfterAll, After, AfterStep, setDefaultTimeout, Status,
+} from "@cucumber/cucumber";
+import { chromium, devices } from "@playwright/test";
+
+setDefaultTimeout(30_000);
+
+const PORT = process.env.PORT ?? "8799";
+// Point BASE_URL at a running server (or a deployed one) to skip starting wrangler.
+export const BASE_URL = process.env.BASE_URL ?? `http://localhost:${PORT}`;
+
+let server, browser;
+
+BeforeAll(async function () {
+  if (!process.env.BASE_URL) server = await startWrangler();
+  // CHROME_PATH lets you use an installed Chrome instead of `npx playwright install chromium`.
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+});
+
+AfterAll(async function () {
+  await browser?.close();
+  // wrangler starts workerd children: stop the whole process group.
+  if (server) process.kill(-server.pid, "SIGTERM");
+});
+
+class SheetWorld extends World {
+  people = new Map();   // name -> { context, page }
+  room = null;
+
+  newRoom() {
+    this.room = `test-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}`;
+  }
+
+  /** Opens a fresh browser for `name` in the current room. */
+  async join(name, opts) {
+    const page = await this.open(name, `/r/${this.room}`, opts);
+    // Joined once the server has greeted us and our name is listed.
+    await page.locator("#who .me").waitFor();
+    return page;
+  }
+
+  /** Opens a fresh browser for `name` at `path`. */
+  async open(name, path, { phone = false } = {}) {
+    const context = await browser.newContext(
+      phone ? phoneOptions() : { viewport: { width: 900, height: 360 } },
+    );
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE_URL });
+    const page = await context.newPage();
+    await page.goto(BASE_URL + path);
+    this.people.set(name, { context, page });
+    return page;
+  }
+
+  page(name) {
+    const p = this.people.get(name);
+    if (!p) throw new Error(`${name} is not in the room`);
+    return p.page;
+  }
+
+  async leave(name) {
+    await this.people.get(name)?.context.close();
+    this.people.delete(name);
+  }
+
+  async screenshots() {
+    for (const [name, { page }] of this.people) {
+      if (page.isClosed()) continue;
+      this.attach(`${name}'s screen`, "text/plain");
+      this.attach(await page.screenshot(), "image/png");
+    }
+  }
+}
+setWorldConstructor(SheetWorld);
+
+// A picture of every screen after each action and each check.
+AfterStep(async function ({ pickleStep, result }) {
+  if (pickleStep.type !== "Context" || result.status === Status.FAILED) await this.screenshots();
+});
+
+After(async function () {
+  for (const name of [...this.people.keys()]) await this.leave(name);
+});
+
+function startWrangler() {
+  return new Promise((resolve, reject) => {
+    const proc = spawn("npx", ["wrangler", "dev", "--port", PORT, "--show-interactive-dev-session=false"], {
+      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: true, // own process group, so AfterAll can stop wrangler and workerd together
+    });
+    let out = "";
+    const onData = (d) => {
+      out += d;
+      if (out.includes("Ready on")) resolve(proc);
+    };
+    proc.stdout.on("data", onData);
+    proc.stderr.on("data", onData);
+    proc.on("exit", (code) => reject(new Error(`wrangler dev exited (${code}):\n${out}`)));
+  });
+}
+
+// A phone-sized touch screen (Chromium only, so no defaultBrowserType).
+function phoneOptions() {
+  const { defaultBrowserType, ...phone } = devices["Pixel 7"];
+  return phone;
+}

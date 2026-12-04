@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Morkrum</title>
+<style>
+  :root {
+    --bg: #fff; --fg: #1d1d1f; --muted: #8a8a8e; --line: #e5e5ea;
+    --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --fg: #ececf0; --muted: #8a8a8e; --line: #2c2c30; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px;
+    background: transparent; color: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+
+  /* Home */
+  #home { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; height: 100%; padding: 24px; text-align: center; }
+  #home h1 { font: 600 28px var(--mono); margin: 0; }
+  #home p { margin: 0; color: var(--muted); max-width: 32em; }
+
+  /* Room */
+  #room { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px;
+    border-bottom: 1px solid var(--line); }
+  #roomname { font: 600 15px var(--mono); }
+  #who { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1; font-size: 13px; color: var(--muted); }
+  #who .u { font-weight: 600; white-space: nowrap; }
+  #who .me { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  #who input { font: inherit; font-weight: 600; width: 11em; padding: 1px 4px;
+    border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+  #status { font-size: 13px; color: var(--muted); }
+  #scroller { flex: 1; overflow-y: auto; padding: 16px; cursor: text; }
+  #sheet { max-width: 72ch; margin: 0 auto; font: 16px/1.5 var(--mono);
+    white-space: pre-wrap; overflow-wrap: anywhere; min-height: 100%; }
+  #caret { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom;
+    background: var(--fg); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #input { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0;
+    border: 0; padding: 0; resize: none; font-size: 16px; /* 16px stops iOS zoom */ }
+  .hint { color: var(--muted); font-family: system-ui, sans-serif; font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<main id="home" hidden>
+  <h1>Morkrum</h1>
+  <p>One shared sheet. No send button: every key you press prints for everyone at once.</p>
+  <button id="new">New sheet</button>
+</main>
+
+<main id="room" hidden>
+  <header>
+    <span id="roomname"></span>
+    <button id="share">Share</button>
+    <div id="who" aria-label="Who's here"></div>
+    <span id="status"></span>
+  </header>
+  <div id="scroller">
+    <div id="sheet"><span id="caret"></span></div>
+  </div>
+  <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off"
+            spellcheck="false" enterkeyhint="enter" aria-label="Type here"></textarea>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// ---- Home ---------------------------------------------------------------
+const ADJ = ["blue", "brass", "quiet", "early", "red", "loud", "slow", "paper", "late", "amber",
+  "silver", "north", "green", "dusty", "small", "tidy"];
+const NOUN = ["otter", "relay", "ribbon", "carriage", "platen", "lever", "wire", "sparrow",
+  "signal", "key", "spool", "heron", "bell", "line", "fox", "clerk"];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+const path = location.pathname.match(/^\/r\/([^/]+)\/?$/);
+if (!path) {
+  $("home").hidden = false;
+  $("new").onclick = () => {
+    location.href = `/r/${pick(ADJ)}-${pick(NOUN)}-${10 + Math.floor(Math.random() * 90)}`;
+  };
+} else {
+  room(decodeURIComponent(path[1]).toLowerCase());
+}
+
+// ---- Room ---------------------------------------------------------------
+function room(name) {
+  document.title = `${name} · Morkrum`;
+  $("room").hidden = false;
+  $("roomname").textContent = name;
+
+  const sheet = $("sheet"), caret = $("caret"), scroller = $("scroller");
+  const input = $("input"), who = $("who"), status = $("status");
+
+  let ws = null, me = 0, retry = 0;
+  const users = new Map();     // id -> {name, color, here}
+  let editing = false;
+
+  // Share
+  $("share").onclick = async () => {
+    const url = location.href;
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      try { await navigator.share({ title: "Morkrum", url }); } catch {}
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      flash("Link copied");
+    } catch { flash(url); }
+  };
+  function flash(text) {
+    status.textContent = text;
+    setTimeout(() => { if (status.textContent === text) status.textContent = ""; }, 2000);
+  }
+
+  // Who's here
+  function renderWho() {
+    if (editing) return;
+    who.replaceChildren();
+    for (const [id, u] of users) {
+      if (!u.here) continue;
+      const el = document.createElement("span");
+      el.className = "u" + (id === me ? " me" : "");
+      el.style.color = u.color;
+      el.textContent = id === me ? `${u.name} (you)` : u.name;
+      if (id === me) { el.title = "Click to change your name"; el.onclick = editName; }
+      who.append(el);
+    }
+  }
+  function editName() {
+    editing = true;
+    const box = document.createElement("input");
+    box.value = users.get(me).name;
+    box.maxLength = 20;
+    box.style.color = users.get(me).color;
+    const done = (save) => {
+      if (!editing) return;
+      editing = false;
+      if (save && box.value.trim()) sendMsg({ name: box.value });
+      renderWho();
+    };
+    box.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") done(true);
+      if (e.key === "Escape") done(false);
+    };
+    box.onblur = () => done(true);
+    who.replaceChildren(box);
+    box.focus();
+    box.select();
+  }
+
+  // Sheet
+  function atBottom() {
+    return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
+  }
+  function stroke(u, k, frag) {
+    const user = users.get(u);
+    if (k === "\n") { frag.append("\n"); return; }
+    const span = document.createElement("span");
+    span.textContent = k;
+    span.dataset.u = u;
+    if (user) span.style.color = user.color;
+    frag.append(span);
+  }
+  function print(u, k) {
+    const stick = atBottom();
+    const frag = document.createDocumentFragment();
+    stroke(u, k, frag);
+    sheet.insertBefore(frag, caret);
+    if (stick) scroller.scrollTop = scroller.scrollHeight;
+  }
+  function reprint(log) {
+    const frag = document.createDocumentFragment();
+    for (const [, u, k] of log) stroke(u, k, frag);
+    frag.append(caret);
+    sheet.replaceChildren(frag);
+    scroller.scrollTop = scroller.scrollHeight;
+  }
+  // Hover a letter to see who typed it.
+  sheet.addEventListener("mouseover", (e) => {
+    const u = e.target.dataset && e.target.dataset.u;
+    if (u) e.target.title = users.get(+u)?.name ?? "";
+  });
+
+  // Connection
+  function connect() {
+    status.textContent = retry ? "Reconnecting…" : "Connecting…";
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(name)}`);
+    ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+    ws.onclose = () => {
+      status.textContent = "Disconnected, retrying…";
+      for (const u of users.values()) u.here = false;
+      renderWho();
+      setTimeout(connect, Math.min(10000, 500 * 2 ** retry++));
+    };
+  }
+  function onMessage(m) {
+    if (m.k !== undefined) return print(m.u, m.k);
+    if (m.hello) {
+      retry = 0;
+      status.textContent = "";
+      me = m.hello.you;
+      for (const u of users.values()) u.here = false;
+      for (const u of m.hello.users) users.set(u.u, { name: u.name, color: u.color, here: true });
+      reprint(m.hello.log);
+      renderWho();
+    } else if (m.join) {
+      users.set(m.join.u, { name: m.join.name, color: m.join.color, here: true });
+      renderWho();
+    } else if (m.leave) {
+      const u = users.get(m.leave);
+      if (u) u.here = false;   // keep name and colour for their letters
+      renderWho();
+    } else if (m.rename) {
+      const u = users.get(m.rename.u);
+      if (u) u.name = m.rename.name;
+      renderWho();
+    }
+  }
+  function sendMsg(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  }
+  connect();
+
+  // Typing: everything goes through one hidden textarea, so phone keyboards
+  // work too. Letters are not echoed locally: they appear when the server
+  // sends them back, in the order everybody sees.
+  const focus = () => { if (!editing) input.focus({ preventScroll: true }); };
+  scroller.addEventListener("click", focus);
+  document.addEventListener("keydown", (e) => {
+    if (editing || e.target === input || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.length === 1 || e.key === "Enter") focus();
+  });
+  let composing = false;
+  input.addEventListener("compositionstart", () => { composing = true; });
+  input.addEventListener("compositionend", () => { composing = false; flush(); });
+  input.addEventListener("input", () => { if (!composing) flush(); });
+  input.addEventListener("paste", (e) => e.preventDefault()); // a teletype has no paste
+  function flush() {
+    const text = input.value.replace(/\r\n?/g, "\n");
+    input.value = "";
+    for (const ch of text) sendMsg({ k: ch });
+  }
+  focus();
+}
+</script>
+</body>
+</html>
