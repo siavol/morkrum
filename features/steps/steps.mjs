@@ -155,3 +155,15 @@ Then("the letters {string} are in the colour {word} sees for them", async functi
     expect(await colours(page), `${name}'s screen`).toEqual(expected);
   }
 });
+
+// ---- Getting started --------------------------------------------------------
+
+Then("{word} reads {string}", async function (name, text) {
+  await expect(this.page(name).getByText(text).first()).toBeVisible();
+});
+
+Then("{word} no longer sees a hint", async function (name) {
+  const page = this.page(name);
+  await expect(page.locator("#alone")).toBeHidden();
+  await expect(page.locator("#empty")).toBeHidden();
+});
