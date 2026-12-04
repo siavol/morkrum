@@ -80,7 +80,6 @@
   #torn { display: flex; align-items: center; gap: 12px; max-width: calc(72ch + 9px); width: 100%; margin: 0 auto 14px;
     color: var(--muted); font: 500 12px var(--mono); }
   #torn::before, #torn::after { content: ""; flex: 1; border-top: 1px dashed var(--edge); }
-  #kept { max-width: calc(72ch + 9px); width: 100%; margin: 18px auto 0; color: var(--faint); font: 12px var(--mono); }
   #scroller { flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 28px max(3vw, 14px) 40px; cursor: text; }
   /* The dashed edge marks column 72. */
   #sheet { max-width: calc(72ch + 9px); margin: 0 auto; padding-right: 8px; border-right: 1px dashed #232a34;
@@ -160,7 +159,7 @@
       time and your letters braid together, each in its own ink.</span></li>
   </ol>
   <button id="new" class="console">New sheet</button>
-  <p class="small">No sign-up. Nothing is kept: when the last person leaves, the sheet is gone.</p>
+  <p class="small">No sign-up.</p>
 </main>
 
 <main id="room" hidden>
@@ -183,7 +182,6 @@
     <p id="torn" hidden></p>
     <p id="empty" hidden>Just start typing. Every key prints for everyone at once.</p>
     <div id="sheet"><span id="caret"></span></div>
-    <p id="kept" hidden></p>
   </div>
   <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off"
             spellcheck="false" enterkeyhint="enter" aria-label="Type here"></textarea>
@@ -450,11 +448,6 @@ function room(name) {
       for (const u of m.hello.users) users.set(u.u, { name: u.name, ink: u.ink, here: true });
       reprint(m.hello.log);
       renderWho();
-      if (m.hello.keep) {
-        const k = m.hello.keep, days = Math.round(k / 86400);
-        $("kept").textContent = `Kept for ${k >= 86400 ? `${days} day${days === 1 ? "" : "s"}` : `${k} seconds`} after the last keystroke.`;
-        $("kept").hidden = false;
-      }
     } else if (m.join) {
       users.set(m.join.u, { name: m.join.name, ink: m.join.ink, here: true });
       renderWho();
