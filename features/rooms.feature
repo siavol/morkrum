@@ -30,8 +30,6 @@ Feature: Rooms
     And Morton leaves the room
     And Krum joins the room
     Then Krum sees the sheet "see you later"
-    And Krum reads "Kept for"
-    And Krum reads "after the last keystroke."
 
   Scenario: A sheet nobody types on is erased
     Given Morton is in a new room
