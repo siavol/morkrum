@@ -30,7 +30,7 @@
 
   /* Home */
   #home { display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 18px; height: 100%; padding: 24px; text-align: center; }
+    gap: 18px; min-height: 100%; padding: 24px; text-align: center; }
   #home h1 { font: 700 30px var(--mono); margin: 0; }
   #home h1::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: 4px;
     vertical-align: -0.12em; background: var(--ok); box-shadow: 0 0 10px var(--ok);
@@ -80,7 +80,7 @@
   .lamp.on i { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: none; }
   #who { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
     gap: 6px 16px; font: 500 13px var(--mono); }
-  #who .u { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; min-height: 28px; }
+  #who .u { flex: none; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; min-height: 28px; }
   #who .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
   #who .typing .dot { animation: pulse .45s ease-in-out infinite alternate; }
   @keyframes pulse { to { transform: scale(1.6); } }
@@ -102,7 +102,8 @@
     #share { order: 0; margin-left: auto; }
     #who { order: 5; flex-basis: 100%; flex-wrap: nowrap; justify-content: flex-start;
       overflow-x: auto; scrollbar-width: none; }
-    .lamp #status { display: none; }  /* the lamp alone is enough on a phone */
+    .lamp:not(.flash) #status { display: none; }  /* the lamp alone is enough on a phone, except for share feedback */
+    .lamp.flash #status { white-space: normal; overflow-wrap: anywhere; }
   }
   @media (prefers-reduced-motion: reduce) {
     #caret, #sheet span.new, .lamp i, #who .typing .dot, #home h1::after { animation: none; }
@@ -209,7 +210,12 @@ function room(name) {
   }
   function flash(text) {
     status.textContent = text;
-    setTimeout(() => { if (status.textContent === text) status.textContent = line; }, 2000);
+    $("lamp").classList.add("flash");
+    setTimeout(() => {
+      if (status.textContent !== text) return;
+      status.textContent = line;
+      $("lamp").classList.remove("flash");
+    }, 2000);
   }
 
   // Who's here
