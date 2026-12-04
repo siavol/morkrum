@@ -374,7 +374,7 @@ function room(name) {
   scroller.addEventListener("click", focus);
   document.addEventListener("keydown", (e) => {
     if (editing || e.target === input || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target.closest && e.target.closest("button, input")) return; // let buttons take Enter and Space
+    if (e.target.closest && e.target.closest("button, input, a[href]")) return; // let buttons and links take Enter and Space
     if (e.key.length === 1 || e.key === "Enter") focus();
   });
   // Phone keyboards (Gboard and others) "compose" a whole word and only
@@ -388,13 +388,18 @@ function room(name) {
   input.addEventListener("compositionend", () => { composing = false; flush(); });
   input.addEventListener("input", flush);
   input.addEventListener("paste", (e) => e.preventDefault()); // a teletype has no paste
+  // What ends a word: spaces, newlines and punctuation.
+  const tail = (t) => t.match(/[\s\p{P}]*$/u)[0];
   function flush() {
     const text = norm(input.value);
     if (text.startsWith(sent)) {
       for (const ch of text.slice(sent.length)) sendMsg({ k: ch });
-    } else if (text.length > sent.length) {
-      // Rewritten by the keyboard: only the extra length is new typing.
-      for (const ch of [...text].slice([...sent].length)) sendMsg({ k: ch });
+    } else {
+      // The keyboard rewrote the word (autocorrect), usually as it commits it
+      // with a space or punctuation. The printed letters stay; only the newly
+      // typed delimiter is new, however long the corrected word is.
+      const typed = tail(text), had = tail(sent);
+      if (typed.length > had.length) for (const ch of typed.slice(had.length)) sendMsg({ k: ch });
     }
     sent = text;
     // Clearing the box mid-word would break the keyboard's composition.
