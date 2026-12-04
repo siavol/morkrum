@@ -29,3 +29,15 @@ Feature: Rooms
     And Morton leaves the room
     And Krum joins the room
     Then Krum sees an empty sheet
+
+  Scenario: Leaving a room for the home page
+    Given Morton is in a new room
+    When Morton clicks "Morkrum" in the header
+    Then Morton is on the home page
+
+  Scenario: Leaving a room for the home page on a phone
+    Given Morton is in a new room on a desktop
+    And Krum is in the room on a phone
+    When Krum taps "Morkrum" in the header
+    Then Krum is on the home page
+    And Who's here shows only Morton to Morton

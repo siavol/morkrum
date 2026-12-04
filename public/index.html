@@ -52,7 +52,9 @@
   #room { display: flex; flex-direction: column; height: 100%; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px max(3vw, 14px);
     border-bottom: 1px solid var(--line); background: var(--panel); }
-  .brand { font: 700 15px var(--mono); color: var(--muted); }
+  .brand { font: 700 15px var(--mono); color: var(--muted); text-decoration: none; }
+  .brand:hover { color: var(--fg); }
+  .brand:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
   #roomname { font: 700 15px var(--mono); }
   #roomname::before { content: "/ "; color: var(--faint); }
   #share { order: 3; }
@@ -94,12 +96,11 @@
   [hidden] { display: none !important; }
 
   @media (max-width: 640px) {
-    .brand { display: none; }
-    #roomname::before { content: ""; }
     #scroller { padding: 16px 14px 24px; }
     #sheet { font-size: 14.5px; border-right: 0; padding-right: 0; }
-    header { padding: 8px 14px; }
+    header { padding: 8px 14px; gap: 8px 10px; }
     #share { order: 0; margin-left: auto; }
+    #share span { display: none; }  /* icon only: room for the brand link */
     #who { order: 5; flex-basis: 100%; flex-wrap: nowrap; justify-content: flex-start;
       overflow-x: auto; scrollbar-width: none; }
     .lamp:not(.flash) #status { display: none; }  /* the lamp alone is enough on a phone, except for share feedback */
@@ -128,11 +129,11 @@
 
 <main id="room" hidden>
   <header>
-    <span class="brand">Morkrum</span>
+    <a class="brand" href="/" title="Leave the room and go to the home page">Morkrum</a>
     <span id="roomname"></span>
     <span class="lamp" id="lamp"><i></i><span id="status"></span></span>
     <div id="who" aria-label="Who's here"></div>
-    <button id="share" class="console"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>share link</span></button>
+    <button id="share" class="console" aria-label="Share link" title="Share link"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>share link</span></button>
   </header>
   <div id="scroller">
     <p id="alone" hidden>You're the only one on the line. <button id="invite" class="console"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>share link</span></button>
@@ -376,15 +377,28 @@ function room(name) {
     if (e.target.closest && e.target.closest("button, input")) return; // let buttons take Enter and Space
     if (e.key.length === 1 || e.key === "Enter") focus();
   });
-  let composing = false;
+  // Phone keyboards (Gboard and others) "compose" a whole word and only
+  // commit it on space or Enter, so waiting for the commit hides letters
+  // until then. Instead, every change sends whatever was added past what we
+  // already sent. If the keyboard rewrites the word (autocorrect), the
+  // letters already printed stay: a teletype cannot take them back.
+  let composing = false, sent = "";
+  const norm = (t) => t.replace(/\r\n?/g, "\n");
   input.addEventListener("compositionstart", () => { composing = true; });
   input.addEventListener("compositionend", () => { composing = false; flush(); });
-  input.addEventListener("input", () => { if (!composing) flush(); });
+  input.addEventListener("input", flush);
   input.addEventListener("paste", (e) => e.preventDefault()); // a teletype has no paste
   function flush() {
-    const text = input.value.replace(/\r\n?/g, "\n");
-    input.value = "";
-    for (const ch of text) sendMsg({ k: ch });
+    const text = norm(input.value);
+    if (text.startsWith(sent)) {
+      for (const ch of text.slice(sent.length)) sendMsg({ k: ch });
+    } else if (text.length > sent.length) {
+      // Rewritten by the keyboard: only the extra length is new typing.
+      for (const ch of [...text].slice([...sent].length)) sendMsg({ k: ch });
+    }
+    sent = text;
+    // Clearing the box mid-word would break the keyboard's composition.
+    if (!composing) { input.value = ""; sent = ""; }
   }
   focus();
 }
