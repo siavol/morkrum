@@ -63,8 +63,54 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.fork }}" != "true" ]; then
             icon=$([ "$RESULT" = "success" ] && echo "✅" || echo "❌")
             body="$icon **Specs $RESULT** for ${{ github.event.pull_request.head.sha }}: [report with screenshots]($URL) (may take a minute to appear)"
-            gh pr comment ${{ github.event.number }} --repo ${{ github.repository }} --body "$body" --edit-last --create-if-none
+            # One comment per kind (specs, preview), each kept up to date: find ours by its marker.
+            marker="<!-- ci:specs -->"
+            id=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.number }}/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$marker\"))][0].id // empty")
+            if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body $marker" >/dev/null
+            else gh api "repos/${{ github.repository }}/issues/${{ github.event.number }}/comments" -f body="$body $marker" >/dev/null; fi
           fi
+
+  # Each pull request from this repo gets its own Worker Preview: a live copy
+  # with separate rooms, to try on a phone before merging. The link is
+  # commented on the PR. Production is not touched.
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write   # comment the preview link on the PR
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Upload the Preview
+        id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: |
+          npx wrangler preview --name "pr-${{ github.event.number }}" --message "PR #${{ github.event.number }} @ ${{ github.event.pull_request.head.sha }}"
+          cat "$WRANGLER_OUTPUT_FILE_PATH"
+          url=$(jq -r 'select(.type == "preview") | ((.preview_urls // []) + (.deployment_urls // []))[0] // empty
+            | if type == "object" then (.url // .hostname // empty) else . end' "$WRANGLER_OUTPUT_FILE_PATH" | tail -1)
+          case "$url" in ""|http*) ;; *) url="https://$url" ;; esac
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Link the Preview
+        if: steps.preview.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.preview.outputs.url }}
+        run: |
+          echo "### Preview: [$URL]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          body="📱 **Preview** for ${{ github.event.pull_request.head.sha }}: $URL (its own rooms, separate from production)"
+          marker="<!-- ci:preview -->"
+          id=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.number }}/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$marker\"))][0].id // empty")
+          if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body $marker" >/dev/null
+          else gh api "repos/${{ github.repository }}/issues/${{ github.event.number }}/comments" -f body="$body $marker" >/dev/null; fi
 
   deploy:
     needs: test
