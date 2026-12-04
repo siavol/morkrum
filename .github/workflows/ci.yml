@@ -161,12 +161,15 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # For the /stats page: a read-only token (Account Analytics: Read).
+          # ADMIN_TOKEN: the key that unlocks /admin (tear off a sheet). Any long random string.
           secrets: |
             STATS_TOKEN
             ACCOUNT_ID
+            ADMIN_TOKEN
         env:
           STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
           ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
       - run: npx playwright install --with-deps chromium
       - name: Smoke specs against the live site
         run: npm test -- --tags @smoke --format html:reports/smoke.html

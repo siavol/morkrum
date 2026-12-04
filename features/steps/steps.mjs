@@ -277,7 +277,9 @@ When("{word} tabs to {string} in the header and presses Enter", async function (
     await page.keyboard.press("Tab");
   }
   await expect(link).toBeFocused();
-  await page.keyboard.press("Enter");
+  // Wait for the page it opens, so the screenshot after this step is not taken mid-navigation.
+  const href = await link.evaluate((el) => el.href);
+  await Promise.all([page.waitForURL(href, { waitUntil: "load" }), page.keyboard.press("Enter")]);
 });
 
 When("{word} taps {string} in the header", async function (name, label) {
