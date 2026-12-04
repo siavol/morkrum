@@ -1,6 +1,6 @@
 # Morkrum
 
-**▶ Try it: [morkrum.siavol.workers.dev](https://morkrum.siavol.workers.dev)** · [Specs report](https://siavol.github.io/morkrum/reports/main/)
+**▶ Try it: [morkrum.siavol.workers.dev](https://morkrum.siavol.workers.dev)**
 
 A shared-sheet chat modeled on linked teletypes (named after the Morkrum Company, 1906).
 
