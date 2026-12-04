@@ -14,6 +14,15 @@ Feature: Rooms
     And Krum joins the room
     Then Krum sees the sheet "before you came"
 
+  Scenario: Letters of someone who left keep their name and colour
+    Given Morton and Krum are in a new room
+    When Krum types "bye"
+    And Krum leaves the room
+    And Baudot joins the room
+    Then the letters "bye" are in the colour Morton sees for them
+    And Baudot hovers over the letter "b"
+    And Baudot sees the tooltip "Krum"
+
   Scenario: The sheet is gone when everyone leaves
     Given Morton is in a new room
     When Morton types "ephemeral"

@@ -142,3 +142,16 @@ Then("Who's here shows {string} and {string} to {word}", async function (a, b, n
 Then("{word} sees the tooltip {string}", async function (name, tooltip) {
   await expect(this.page(name).locator("#sheet span[title]").first()).toHaveAttribute("title", tooltip);
 });
+
+Then("the letters {string} are in the colour {word} sees for them", async function (letters, viewer) {
+  const colours = async (page) => {
+    const spans = await page.locator("#sheet span[data-u]").evaluateAll((els) =>
+      els.map((el) => [el.textContent, getComputedStyle(el).color]));
+    const at = spans.map(([t]) => t).join("").indexOf(letters);
+    return spans.slice(at, at + letters.length).map(([, c]) => c);
+  };
+  const expected = await colours(this.page(viewer));
+  for (const [name, { page }] of this.people) {
+    expect(await colours(page), `${name}'s screen`).toEqual(expected);
+  }
+});

@@ -8,9 +8,11 @@ on:
   push:
     branches: [main]
 
+# A newer push cancels an older run only on pull requests: runs on main
+# deploy to production and must finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:

@@ -7,10 +7,15 @@
 <style>
   :root {
     --bg: #fff; --fg: #1d1d1f; --muted: #8a8a8e; --line: #e5e5ea;
+    /* Inks: each at least 4.5:1 against the page in its theme. */
+    --ink-0: #b02a1d; --ink-1: #2a55a0; --ink-2: #1e7046; --ink-3: #7d3a9c;
+    --ink-4: #a44300; --ink-5: #0f6e78; --ink-6: #8a4524; --ink-7: #a3305f;
     --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #161618; --fg: #ececf0; --muted: #8a8a8e; --line: #2c2c30; }
+    :root { --bg: #161618; --fg: #ececf0; --muted: #8a8a8e; --line: #2c2c30;
+      --ink-0: #ff8a7a; --ink-1: #8ab4ff; --ink-2: #6fd39b; --ink-3: #d4a1f0;
+      --ink-4: #ffa86b; --ink-5: #5fd4dc; --ink-6: #e0a77e; --ink-7: #ff8fc0; }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
@@ -32,7 +37,8 @@
   #roomname { font: 600 15px var(--mono); }
   #who { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1; font-size: 13px; color: var(--muted); }
   #who .u { font-weight: 600; white-space: nowrap; }
-  #who .me { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  #who .me { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px;
+    border: 0; padding: 0; background: none; font: inherit; font-weight: 600; }
   #who input { font: inherit; font-weight: 600; width: 11em; padding: 1px 4px;
     border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
   #status { font-size: 13px; color: var(--muted); }
@@ -101,7 +107,10 @@ function room(name) {
   const input = $("input"), who = $("who"), status = $("status");
 
   let ws = null, me = 0, retry = 0;
-  const users = new Map();     // id -> {name, color, here}
+  const users = new Map();     // id -> {name, ink, here}
+  const MAX_STROKES = 50000;   // same as the server: older lines fall off the top
+  let strokes = 0;
+  const inkOf = (u) => `var(--ink-${u.ink})`;
   let editing = false;
 
   // Share
@@ -127,9 +136,9 @@ function room(name) {
     who.replaceChildren();
     for (const [id, u] of users) {
       if (!u.here) continue;
-      const el = document.createElement("span");
+      const el = document.createElement(id === me ? "button" : "span");
       el.className = "u" + (id === me ? " me" : "");
-      el.style.color = u.color;
+      el.style.color = inkOf(u);
       el.textContent = id === me ? `${u.name} (you)` : u.name;
       if (id === me) { el.title = "Click to change your name"; el.onclick = editName; }
       who.append(el);
@@ -140,7 +149,7 @@ function room(name) {
     const box = document.createElement("input");
     box.value = users.get(me).name;
     box.maxLength = 20;
-    box.style.color = users.get(me).color;
+    box.style.color = inkOf(users.get(me));
     const done = (save) => {
       if (!editing) return;
       editing = false;
@@ -168,7 +177,7 @@ function room(name) {
     const span = document.createElement("span");
     span.textContent = k;
     span.dataset.u = u;
-    if (user) span.style.color = user.color;
+    if (user) span.style.color = inkOf(user);
     frag.append(span);
   }
   function print(u, k) {
@@ -176,11 +185,14 @@ function room(name) {
     const frag = document.createDocumentFragment();
     stroke(u, k, frag);
     sheet.insertBefore(frag, caret);
+    // Each stroke is one node; drop the oldest past the limit, as the server does.
+    for (strokes++; strokes > MAX_STROKES; strokes--) sheet.firstChild.remove();
     if (stick) scroller.scrollTop = scroller.scrollHeight;
   }
   function reprint(log) {
     const frag = document.createDocumentFragment();
     for (const [, u, k] of log) stroke(u, k, frag);
+    strokes = log.length;
     frag.append(caret);
     sheet.replaceChildren(frag);
     scroller.scrollTop = scroller.scrollHeight;
@@ -210,12 +222,14 @@ function room(name) {
       retry = 0;
       status.textContent = "";
       me = m.hello.you;
-      for (const u of users.values()) u.here = false;
-      for (const u of m.hello.users) users.set(u.u, { name: u.name, color: u.color, here: true });
+      users.clear();
+      // Authors include people who have left, so their letters keep a name and ink.
+      for (const u of m.hello.authors) users.set(u.u, { name: u.name, ink: u.ink, here: false });
+      for (const u of m.hello.users) users.set(u.u, { name: u.name, ink: u.ink, here: true });
       reprint(m.hello.log);
       renderWho();
     } else if (m.join) {
-      users.set(m.join.u, { name: m.join.name, color: m.join.color, here: true });
+      users.set(m.join.u, { name: m.join.name, ink: m.join.ink, here: true });
       renderWho();
     } else if (m.leave) {
       const u = users.get(m.leave);
@@ -239,6 +253,7 @@ function room(name) {
   scroller.addEventListener("click", focus);
   document.addEventListener("keydown", (e) => {
     if (editing || e.target === input || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("button, input")) return; // let buttons take Enter and Space
     if (e.key.length === 1 || e.key === "Enter") focus();
   });
   let composing = false;

@@ -41,11 +41,8 @@ const NAMES = [
   "Morton", "Krum", "Kleinschmidt", "Baudot", "Murray",
   "Creed", "Hughes", "Model 15", "Model 33", "Telex",
 ];
-/** Eight muted ink colours. */
-const COLORS = [
-  "#c0392b", "#2c5aa0", "#2e8b57", "#8e44ad",
-  "#d35400", "#16808a", "#a0522d", "#b03a6f",
-];
+/** Eight inks. The client maps an ink number to a colour for its light or dark theme. */
+const INKS = 8;
 
 const MAX_LOG = 50_000;        // keystrokes kept on the sheet
 const RATE = 30;               // keystrokes per second per socket
@@ -54,7 +51,7 @@ const MAX_NAME = 20;
 interface User {
   id: number;
   name: string;
-  color: string;
+  ink: number;
   tokens: number;
   last: number;
   joined: number;
@@ -73,6 +70,8 @@ type Stroke = [number, number, string];
  */
 export class Room extends DurableObject<Env> {
   private users = new Map<WebSocket, User>();
+  /** Everyone who has typed on or joined this sheet, still here or not, so their letters keep a name and ink. */
+  private authors = new Map<number, ReturnType<typeof public_>>();
   private log: Stroke[] = [];
   private seq = 0;
   private nextId = 1;
@@ -96,13 +95,14 @@ export class Room extends DurableObject<Env> {
     const user: User = {
       id: this.nextId++,
       name: this.freeName(),
-      color: COLORS[this.nextColor++ % COLORS.length],
+      ink: this.nextColor++ % INKS,
       tokens: RATE,
       last: Date.now(),
       joined: Date.now(),
       strokes: 0,
     };
     this.users.set(server, user);
+    this.authors.set(user.id, public_(user));
     this.event("join", { user: user.name });
 
     server.addEventListener("message", (e) => this.onMessage(server, e.data));
@@ -110,7 +110,7 @@ export class Room extends DurableObject<Env> {
     server.addEventListener("error", () => this.leave(server));
 
     send(server, {
-      hello: { you: user.id, users: this.roster(), log: this.log },
+      hello: { you: user.id, users: this.roster(), authors: [...this.authors.values()], log: this.log },
     });
     this.broadcast({ join: public_(user) }, server);
 
@@ -123,7 +123,9 @@ export class Room extends DurableObject<Env> {
 
     let msg: { k?: unknown; name?: unknown };
     try {
-      msg = JSON.parse(data);
+      const parsed: unknown = JSON.parse(data);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
+      msg = parsed;
     } catch {
       return;
     }
@@ -147,6 +149,7 @@ export class Room extends DurableObject<Env> {
       if (!name || name === user.name) return;
       const old = user.name;
       user.name = this.freeName(name, user);
+      this.authors.set(user.id, public_(user));
       this.event("rename", { from: old, to: user.name });
       this.broadcast({ rename: { u: user.id, name: user.name } });
     }
@@ -170,6 +173,7 @@ export class Room extends DurableObject<Env> {
       });
       // Last one out: the sheet is torn off and thrown away.
       this.log = [];
+      this.authors.clear();
       this.seq = 0;
       this.nextColor = 0;
     }
@@ -229,7 +233,7 @@ function send(ws: WebSocket, msg: unknown) {
 }
 
 function public_(u: User) {
-  return { u: u.id, name: u.name, color: u.color };
+  return { u: u.id, name: u.name, ink: u.ink };
 }
 
 /** One printable character (a single code point) or a line feed. */
