@@ -1,0 +1,102 @@
+name: CI
+
+# Every pull request and every push to main runs the specs.
+# A push to main that passes them deploys to Cloudflare and runs the smoke specs
+# against the live site.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push cancels an older run only on pull requests: runs on main
+# deploy to production and must finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write        # publish the report to the gh-pages branch
+      pull-requests: write   # comment the report link on the PR
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm test
+        id: specs
+
+      # The report (with screenshots) goes to GitHub Pages, one folder per PR
+      # and one for main, so it opens in the browser without downloading anything.
+      - name: Choose the report folder
+        if: always() && steps.specs.outcome != 'skipped'
+        id: where
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then dir="pr-${{ github.event.number }}"; else dir="main"; fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "url=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/$dir/" >> "$GITHUB_OUTPUT"
+          mkdir -p site && cp reports/morkrum.html site/index.html
+      - name: Publish the report to GitHub Pages
+        if: always() && steps.where.outcome == 'success' && github.event.pull_request.head.repo.fork != true
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: site
+          destination_dir: reports/${{ steps.where.outputs.dir }}
+          keep_files: true
+          commit_message: "Specs report: ${{ steps.where.outputs.dir }} @ ${{ github.sha }}"
+      - name: Link the report
+        if: always() && steps.where.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.where.outputs.url }}
+          RESULT: ${{ steps.specs.outcome }}
+        run: |
+          echo "### Specs report: [$URL]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.fork }}" != "true" ]; then
+            icon=$([ "$RESULT" = "success" ] && echo "✅" || echo "❌")
+            body="$icon **Specs $RESULT** for ${{ github.event.pull_request.head.sha }}: [report with screenshots]($URL) (may take a minute to appear)"
+            gh pr comment ${{ github.event.number }} --repo ${{ github.repository }} --body "$body" --edit-last --create-if-none
+          fi
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy to Cloudflare Workers
+        id: deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke specs against the live site
+        run: npm test -- --tags @smoke --format html:reports/smoke.html
+        env:
+          BASE_URL: ${{ steps.deploy.outputs.deployment-url }}
+      - name: Upload the smoke report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-report
+          path: reports/smoke.html
+          archive: false
