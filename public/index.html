@@ -54,7 +54,9 @@
   #new.console:hover { background: rgba(70, 212, 131, .1); }
 
   /* Room */
-  #room { display: flex; flex-direction: column; height: 100%; }
+  /* The room is pinned to the visible part of the screen (see fit() below),
+     so a phone keyboard never pushes the sheet out of view. */
+  #room { display: flex; flex-direction: column; position: fixed; top: 0; left: 0; right: 0; height: 100%; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px max(3vw, 14px);
     border-bottom: 1px solid var(--line); background: var(--panel); }
   .brand { font: 700 15px var(--mono); color: var(--muted); text-decoration: none; }
@@ -122,7 +124,8 @@
   .gh:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
   .gh.corner { position: fixed; top: 16px; right: 18px; width: 40px; height: 40px; }
   .gh.corner:hover { color: var(--fg); }
-  #input { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0;
+  /* At the top, where it is always on screen: focusing it never makes the browser scroll to it. */
+  #input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0;
     border: 0; padding: 0; resize: none; font-size: 16px; /* 16px stops iOS zoom */ }
   [hidden] { display: none !important; }
 
@@ -522,6 +525,30 @@ function room(name) {
     sent = text;
     // Clearing the box mid-word would break the keyboard's composition.
     if (!composing) { input.value = ""; sent = ""; }
+  }
+  // Phone keyboards. Chrome on Android shrinks the page when the keyboard
+  // opens (interactive-widget=resizes-content). Safari and in-app browsers
+  // (X, Instagram, Telegram...) don't: the keyboard covers the bottom of the
+  // page and the browser pans the page up, taking the header and the sheet
+  // with it. So the room follows the visible part of the screen itself, and
+  // the line being typed stays just above the keyboard.
+  const vv = window.visualViewport, roomEl = $("room");
+  function fit() {
+    if (!vv || Math.abs(vv.scale - 1) > 0.01) return;  // pinch zoom: leave it alone
+    const stick = atBottom() || document.activeElement === input;
+    if (window.scrollY) window.scrollTo(0, 0);
+    roomEl.style.height = `${vv.height}px`;
+    roomEl.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : "";
+    if (stick) scroller.scrollTop = scroller.scrollHeight;
+  }
+  if (vv) {
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    // Some in-app browsers scroll the whole page up instead, leaving empty
+    // space at the bottom: the page itself never needs to scroll, only the sheet.
+    window.addEventListener("scroll", () => { if (window.scrollY) fit(); });
+    input.addEventListener("focus", () => setTimeout(fit, 300)); // after the keyboard has slid in
+    fit();
   }
   focus();
 }

@@ -41,3 +41,15 @@ Feature: Typing from a phone
     When Krum taps the sheet and starts a word "dont" on the phone keyboard
     And the phone keyboard corrects the word to "don't." as Krum presses "."
     Then the sheet reads "dont."
+
+  Scenario: The keyboard does not push the sheet out of view
+    Safari and in-app browsers (opening a link from X, for example) don't
+    shrink the page for the on-screen keyboard: it covers the bottom half and
+    the page is panned up. The header and the line being typed stay in view.
+
+    Given Morton is in a new room on a desktop
+    And Krum is in the room on a phone
+    When Morton types a long letter of 30 lines
+    And Krum taps the sheet and the keyboard covers the bottom half of the screen
+    And Krum taps the sheet and types "still here"
+    Then Krum sees the header and the line being typed above the keyboard

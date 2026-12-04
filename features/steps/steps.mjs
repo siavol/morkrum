@@ -463,3 +463,30 @@ Then("the app manifest names Morkrum with icons of {int} and {int} pixels", asyn
     await served(page, icon.src, "image/png");
   }
 });
+
+// ---- The on-screen keyboard -------------------------------------------------
+
+When("{word} types a long letter of {int} lines", async function (name, lines) {
+  const page = this.page(name);
+  await page.locator("#scroller").click();
+  for (let i = 1; i <= lines; i++) await page.keyboard.type(`${i}\n`, { delay: 50 });
+  await expect.poll(() => sheetText(page)).toContain(`${lines}\n`);
+});
+
+When("{word} taps the sheet and the keyboard covers the bottom half of the screen", async function (name) {
+  const page = this.page(name);
+  await page.locator("#scroller").tap();
+  await page.evaluate(() => window.openKeyboard(0.5));
+  await page.waitForTimeout(400);
+});
+
+Then("{word} sees the header and the line being typed above the keyboard", async function (name) {
+  const page = this.page(name);
+  const seen = await page.evaluate(() => {
+    const vv = window.visualViewport;
+    const top = vv.offsetTop, bottom = vv.offsetTop + vv.height;  // the part not under the keyboard
+    const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= top - 1 && r.bottom <= bottom + 1; };
+    return { header: inView(document.querySelector("header")), caret: inView(document.getElementById("caret")) };
+  });
+  expect(seen, "header and caret inside the visible area").toEqual({ header: true, caret: true });
+});
