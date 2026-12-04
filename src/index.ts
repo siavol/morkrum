@@ -174,11 +174,14 @@ export class Room extends DurableObject<Env> {
     const user = this.users.get(ws);
     if (!user) return;
     this.users.delete(ws);
+    // Decide now: broadcast() can call leave() again for a dead socket, and only
+    // the call that removed the last person may close the room.
+    const last = this.users.size === 0;
     this.broadcast({ leave: user.id });
     const seconds = Math.round((Date.now() - user.joined) / 1000);
     this.event("leave", { user: user.name, strokes: user.strokes, seconds });
     this.count("visit", [user.strokes, seconds]);
-    if (this.users.size === 0) {
+    if (last) {
       const roomSeconds = Math.round((Date.now() - this.opened) / 1000);
       this.event("room_empty", {
         strokes: this.strokes,
