@@ -19,9 +19,25 @@ Feature: Typing from a phone
     When Krum finishes the word with a space
     Then the sheet reads "hello "
 
-  Scenario: Autocorrect cannot take back printed letters
+  Scenario Outline: Autocorrect cannot take back printed letters
+    The keyboard may swap the word for a shorter or longer one as it commits it.
+    The printed letters stay, and the space that was typed still prints.
+
     Given Morton is in a new room on a desktop
     And Krum is in the room on a phone
-    When Krum taps the sheet and starts a word "teh" on the phone keyboard
-    And the phone keyboard corrects the word to "the "
-    Then the sheet reads "teh "
+    When Krum taps the sheet and starts a word "<typed>" on the phone keyboard
+    And the phone keyboard corrects the word to "<corrected> " as Krum presses space
+    Then the sheet reads "<typed> "
+
+    Examples:
+      | typed  | corrected |
+      | teh    | the       |
+      | helllo | hello     |
+      | teh    | there     |
+
+  Scenario: Punctuation after an autocorrected word still prints
+    Given Morton is in a new room on a desktop
+    And Krum is in the room on a phone
+    When Krum taps the sheet and starts a word "dont" on the phone keyboard
+    And the phone keyboard corrects the word to "don't." as Krum presses "."
+    Then the sheet reads "dont."

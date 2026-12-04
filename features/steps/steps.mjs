@@ -210,7 +210,7 @@ When("{word} finishes the word with a space", async function (name) {
   await this.page(name).waitForTimeout(300);
 });
 
-When("the phone keyboard corrects the word to {string}", async function (text) {
+When(/^the phone keyboard corrects the word to "([^"]*)" as \w+ presses (?:space|"[^"]*")$/, async function (text) {
   const [name] = [...this.people.entries()].find(([, p]) => p.cdp);
   const cdp = await ime(this, name);
   await cdp.send("Input.insertText", { text });
@@ -267,6 +267,16 @@ Then("the last time mark is above the line {string}", async function (line) {
 
 When("{word} clicks {string} in the header", async function (name, label) {
   await this.page(name).locator("header").getByRole("link", { name: label }).click();
+});
+
+When("{word} tabs to {string} in the header and presses Enter", async function (name, label) {
+  const page = this.page(name);
+  const link = page.locator("header").getByRole("link", { name: label });
+  for (let i = 0; i < 10 && !(await link.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
 });
 
 When("{word} taps {string} in the header", async function (name, label) {

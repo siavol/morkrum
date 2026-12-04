@@ -35,6 +35,11 @@ Feature: Rooms
     When Morton clicks "Morkrum" in the header
     Then Morton is on the home page
 
+  Scenario: Leaving a room for the home page with the keyboard
+    Given Morton is in a new room
+    When Morton tabs to "Morkrum" in the header and presses Enter
+    Then Morton is on the home page
+
   Scenario: Leaving a room for the home page on a phone
     Given Morton is in a new room on a desktop
     And Krum is in the room on a phone
