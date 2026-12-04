@@ -7,6 +7,9 @@ import { chromium, devices } from "@playwright/test";
 setDefaultTimeout(30_000);
 
 const PORT = process.env.PORT ?? "8799";
+// In the specs a sheet is kept for KEEP_SECONDS after its last keystroke instead of 30 days.
+export const KEEP_SECONDS = 8;
+export const ADMIN_KEY = "spec-admin-key";
 // Point BASE_URL at a running server (or a deployed one) to skip starting wrangler.
 export const BASE_URL = process.env.BASE_URL ?? `http://localhost:${PORT}`;
 
@@ -88,7 +91,8 @@ After(async function () {
 
 function startWrangler() {
   return new Promise((resolve, reject) => {
-    const proc = spawn("npx", ["wrangler", "dev", "--port", PORT, "--show-interactive-dev-session=false"], {
+    const proc = spawn("npx", ["wrangler", "dev", "--port", PORT, "--show-interactive-dev-session=false",
+      "--var", `KEEP_SECONDS:${KEEP_SECONDS}`, "--var", `ADMIN_TOKEN:${ADMIN_KEY}`], {
       env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true, // own process group, so AfterAll can stop wrangler and workerd together

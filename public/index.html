@@ -64,6 +64,18 @@
   button.console { display: inline-flex; align-items: center; gap: 7px; font: 500 13px var(--mono);
     background: transparent; border: 1px solid var(--edge); border-radius: 4px; color: var(--muted); min-height: 34px; padding: 0 10px; }
   button.console:hover { color: var(--fg); border-color: var(--ok); box-shadow: 0 0 8px rgba(70, 212, 131, .25); }
+  /* Tearing off the sheet: only in a browser unlocked with the admin key (see /admin). */
+  #tear { order: 4; }
+  #tear:hover, .confirm button.red { border-color: var(--ink-0); color: var(--ink-0); box-shadow: 0 0 8px rgba(255, 123, 114, .25); }
+  .confirm { max-width: calc(72ch + 9px); width: 100%; margin: 0 auto 16px; border: 1px solid var(--ink-0); border-radius: 6px;
+    padding: 12px 14px; font: 14px/1.5 var(--mono); background: rgba(255, 123, 114, .06);
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .confirm b { color: var(--ink-0); }
+  .confirm > span { flex: 1 1 260px; }
+  #torn { display: flex; align-items: center; gap: 12px; max-width: calc(72ch + 9px); width: 100%; margin: 0 auto 14px;
+    color: var(--muted); font: 500 12px var(--mono); }
+  #torn::before, #torn::after { content: ""; flex: 1; border-top: 1px dashed var(--edge); }
+  #kept { max-width: calc(72ch + 9px); width: 100%; margin: 18px auto 0; color: var(--faint); font: 12px var(--mono); }
   #scroller { flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 28px max(3vw, 14px) 40px; cursor: text; }
   /* The dashed edge marks column 72. */
   #sheet { max-width: calc(72ch + 9px); margin: 0 auto; padding-right: 8px; border-right: 1px dashed #232a34;
@@ -117,7 +129,8 @@
     #share { order: 0; margin-left: auto; }
     .gh { order: 1; margin-left: -4px; }  /* right of Share, so the people row stays as is */
     .gh.corner { top: 10px; right: 10px; margin: 0; }
-    #share span { display: none; }  /* icon only: room for the brand link */
+    #share span, #tear span { display: none; }
+    #tear { order: 0; }  /* icon only: room for the brand link */
     #who { order: 5; flex-basis: 100%; flex-wrap: nowrap; justify-content: flex-start;
       overflow-x: auto; scrollbar-width: none; }
     .lamp:not(.flash) #status { display: none; }  /* the lamp alone is enough on a phone, except for share feedback */
@@ -152,13 +165,20 @@
     <span class="lamp" id="lamp"><i></i><span id="status"></span></span>
     <div id="who" aria-label="Who's here"></div>
     <button id="share" class="console" aria-label="Share link" title="Share link"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>share link</span></button>
+    <button id="tear" class="console" hidden aria-label="Tear off the sheet" title="Tear off the sheet for everyone"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg><span>tear off</span></button>
     <a class="gh " href="https://github.com/siavol/morkrum" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub"><svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
   </header>
   <div id="scroller">
     <p id="alone" hidden>You're the only one on the line. <button id="invite" class="console"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>share link</span></button>
       with a friend, then start typing: every key prints on all screens at once.</p>
+    <div id="confirm" class="confirm" hidden role="alertdialog" aria-label="Tear off this sheet?">
+      <span><b>Tear off this sheet?</b> Every letter goes, for everyone, and cannot be put back.</span>
+      <button class="console" id="keep">keep it</button><button class="console red" id="tear-yes">tear off</button>
+    </div>
+    <p id="torn" hidden></p>
     <p id="empty" hidden>Just start typing. Every key prints for everyone at once.</p>
     <div id="sheet"><span id="caret"></span></div>
+    <p id="kept" hidden></p>
   </div>
   <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off"
             spellcheck="false" enterkeyhint="enter" aria-label="Type here"></textarea>
@@ -211,8 +231,9 @@ function room(name) {
   function hint() {
     const blank = strokes === 0;
     const others = [...users.entries()].some(([id, u]) => u.here && id !== me);
-    $("alone").hidden = !(blank && me && !others);
-    $("empty").hidden = !(blank && me && others);
+    const quiet = !$("torn").hidden;
+    $("alone").hidden = !(blank && me && !others) || quiet;
+    $("empty").hidden = !(blank && me && others) || quiet;
   }
   $("share").onclick = async () => {
     const url = location.href;
@@ -348,6 +369,7 @@ function room(name) {
     lineHead ??= span;
   }
   function print(u, k, t) {
+    $("torn").hidden = true;   // a new sheet has begun
     const stick = atBottom();
     stroke(u, k, t, true);
     const user = users.get(u);
@@ -399,7 +421,12 @@ function room(name) {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(name)}`);
     ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-    ws.onclose = () => {
+    ws.onclose = (e) => {
+      if (e.code === 4000) {
+        // The sheet was torn off: say so above the fresh, blank sheet.
+        $("torn").textContent = `sheet torn off · ${clock(Date.now() / 1000)}`;
+        $("torn").hidden = false;
+      }
       setLine("Off line, retrying…", false);
       for (const u of users.values()) u.here = false;
       renderWho();
@@ -418,6 +445,11 @@ function room(name) {
       for (const u of m.hello.users) users.set(u.u, { name: u.name, ink: u.ink, here: true });
       reprint(m.hello.log);
       renderWho();
+      if (m.hello.keep) {
+        const k = m.hello.keep, days = Math.round(k / 86400);
+        $("kept").textContent = `Kept for ${k >= 86400 ? `${days} day${days === 1 ? "" : "s"}` : `${k} seconds`} after the last keystroke.`;
+        $("kept").hidden = false;
+      }
     } else if (m.join) {
       users.set(m.join.u, { name: m.join.name, ink: m.join.ink, here: true });
       renderWho();
@@ -434,6 +466,25 @@ function room(name) {
   function sendMsg(obj) {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
   }
+  // Tear off: the button shows only where /admin stored the admin key.
+  let adminKey = localStorage.getItem("morkrum-admin");
+  $("tear").hidden = !adminKey;
+  // Locking or unlocking on /admin applies to rooms already open in other tabs too.
+  addEventListener("storage", (e) => {
+    if (e.key !== null && e.key !== "morkrum-admin") return;
+    adminKey = localStorage.getItem("morkrum-admin");
+    $("tear").hidden = !adminKey;
+    if (!adminKey) $("confirm").hidden = true;
+  });
+  $("tear").onclick = () => { $("confirm").hidden = false; $("keep").focus(); };
+  $("keep").onclick = () => { $("confirm").hidden = true; };
+  $("tear-yes").onclick = async () => {
+    $("confirm").hidden = true;
+    const res = await fetch(`/api/rooms/${encodeURIComponent(name)}/tear-off`, {
+      method: "POST", headers: { Authorization: `Bearer ${adminKey}` },
+    }).catch(() => null);
+    if (!res || !res.ok) flash(res && res.status === 403 ? "Admin key not accepted" : "Could not tear off");
+  };
   connect();
 
   // Typing: everything goes through one hidden textarea, so phone keyboards
