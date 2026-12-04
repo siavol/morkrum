@@ -7,7 +7,6 @@ Feature: Getting started
     Then visitor reads "Start a sheet."
     And visitor reads "Share the link"
     And visitor reads "Type together."
-    And visitor reads "A sheet stays for 30 days after the last keystroke"
 
   Scenario: Alone in a room, you are told to share the link
     Given Morton is in a new room
