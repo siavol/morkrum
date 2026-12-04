@@ -419,3 +419,47 @@ Then("{word} sees no tear off button", async function (name) {
 Then("{word} sees a tear off button", async function (name) {
   await expect(this.page(name).getByRole("button", { name: "Tear off the sheet" })).toBeVisible();
 });
+
+// ---- Site icon ----------------------------------------------------------------
+
+Given(/^a visitor opens (a room|the stats page|the admin page)$/, async function (where) {
+  const path = { "a room": "/r/quiet-brass-relay", "the stats page": "/stats", "the admin page": "/admin" }[where];
+  await this.open("visitor", path);
+});
+
+/** Fetches `href` (relative to the visitor's page) and checks it is served as `type`. */
+async function served(page, href, type) {
+  const res = await page.request.get(new URL(href, page.url()).href);
+  expect(res.status(), href).toBe(200);
+  expect(res.headers()["content-type"], href).toContain(type);
+  return res;
+}
+
+Then("the tab shows the Morkrum icon", async function () {
+  const page = this.page("visitor");
+  const svg = page.locator('head link[rel="icon"][type="image/svg+xml"]');
+  await expect(svg).toHaveAttribute("href", "/favicon.svg");
+  const body = await (await served(page, "/favicon.svg", "image/svg+xml")).text();
+  // Punched tape: four rows of holes, one ink per row.
+  expect(new Set(body.match(/fill="#[0-9a-f]{6}"/g)).size).toBeGreaterThanOrEqual(5);
+  await expect(page.locator('head link[rel="icon"][sizes="32x32"]')).toHaveAttribute("href", "/favicon.ico");
+  await served(page, "/favicon.ico", "image/");
+});
+
+Then("the page offers a home-screen icon", async function () {
+  const page = this.page("visitor");
+  const href = await page.locator('head link[rel="apple-touch-icon"]').getAttribute("href");
+  await served(page, href, "image/png");
+});
+
+Then("the app manifest names Morkrum with icons of {int} and {int} pixels", async function (a, b) {
+  const page = this.page("visitor");
+  const href = await page.locator('head link[rel="manifest"]').getAttribute("href");
+  const manifest = await (await served(page, href, "")).json();
+  expect(manifest.name).toBe("Morkrum");
+  for (const size of [a, b]) {
+    const icon = manifest.icons.find((i) => i.sizes === `${size}x${size}`);
+    expect(icon, `${size}px icon`).toBeTruthy();
+    await served(page, icon.src, "image/png");
+  }
+});
