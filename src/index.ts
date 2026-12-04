@@ -3,13 +3,19 @@ import { DurableObject } from "cloudflare:workers";
 export interface Env {
   ROOM: DurableObjectNamespace<Room>;
   ASSETS: Fetcher;
+  /** Usage counters (Workers Analytics Engine). Never gets what people typed or room names. */
+  USAGE?: AnalyticsEngineDataset;
+  /** For /api/stats: an API token with Account Analytics Read, and the account id. */
+  STATS_TOKEN?: string;
+  ACCOUNT_ID?: string;
 }
 
 const ROOM_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/api/stats") return stats(request, env, ctx);
     const [, kind, raw] = url.pathname.split("/");
 
     if (kind === "ws" || kind === "r") {
@@ -79,12 +85,19 @@ export class Room extends DurableObject<Env> {
   private room = "?";
   private opened = 0;
   private strokes = 0;
+  /** Random per opening of the room, so usage data can group visits without naming the room. */
+  private visitId = "";
+  private peak = 0;
+  private people = 0;
 
   async fetch(request: Request): Promise<Response> {
     this.room = request.headers.get("X-Room") ?? this.room;
     if (this.users.size === 0) {
       this.opened = Date.now();
       this.strokes = 0;
+      this.visitId = crypto.randomUUID();
+      this.peak = 0;
+      this.people = 0;
       this.event("room_open");
     }
 
@@ -103,6 +116,8 @@ export class Room extends DurableObject<Env> {
     };
     this.users.set(server, user);
     this.authors.set(user.id, public_(user));
+    this.people++;
+    this.peak = Math.max(this.peak, this.users.size);
     this.event("join", { user: user.name });
 
     server.addEventListener("message", (e) => this.onMessage(server, e.data));
@@ -160,18 +175,21 @@ export class Room extends DurableObject<Env> {
     const user = this.users.get(ws);
     if (!user) return;
     this.users.delete(ws);
+    // Decide now: broadcast() can call leave() again for a dead socket, and only
+    // the call that removed the last person may close the room.
+    const last = this.users.size === 0;
     this.broadcast({ leave: user.id });
-    this.event("leave", {
-      user: user.name,
-      strokes: user.strokes,
-      seconds: Math.round((Date.now() - user.joined) / 1000),
-    });
-    if (this.users.size === 0) {
+    const seconds = Math.round((Date.now() - user.joined) / 1000);
+    this.event("leave", { user: user.name, strokes: user.strokes, seconds });
+    this.count("visit", [user.strokes, seconds]);
+    if (last) {
+      const roomSeconds = Math.round((Date.now() - this.opened) / 1000);
       this.event("room_empty", {
         strokes: this.strokes,
         sheet: this.log.length,
-        seconds: Math.round((Date.now() - this.opened) / 1000),
+        seconds: roomSeconds,
       });
+      this.count("room", [this.strokes, roomSeconds, this.peak, this.people]);
       // Last one out: the sheet is torn off and thrown away.
       this.log = [];
       this.authors.clear();
@@ -209,6 +227,18 @@ export class Room extends DurableObject<Env> {
     console.log(JSON.stringify({
       event, room: this.room, users: this.users.size, sheet: this.log.length, ...fields,
     }));
+  }
+
+  /**
+   * One data point for usage stats: a kind ("visit" or "room") and numbers only.
+   * doubles: [keystrokes, seconds, peak people at once, people in total].
+   */
+  private count(kind: "visit" | "room", doubles: number[]) {
+    try {
+      this.env.USAGE?.writeDataPoint({ indexes: [this.visitId], blobs: [kind], doubles });
+    } catch (e) {
+      console.log(JSON.stringify({ event: "usage_write_failed", error: String(e) }));
+    }
   }
 
   private roster() {
@@ -251,4 +281,56 @@ function cleanName(raw: string): string {
     .slice(0, MAX_NAME)
     .join("")
     .trim();
+}
+
+// ---------------------------------------------------------------------------
+// /api/stats: hourly usage totals for the last 90 days, for the /stats page.
+
+const DATASET = "morkrum_usage";
+const STATS_SQL = `
+SELECT
+  toStartOfInterval(timestamp, INTERVAL '1' HOUR) AS t,
+  blob1 AS kind,
+  SUM(_sample_interval) AS n,
+  SUM(_sample_interval * double1) AS strokes,
+  SUM(_sample_interval * double2) AS seconds,
+  SUM(if(double1 > 0, _sample_interval, 0)) AS typed,
+  MAX(double3) AS peak
+FROM ${DATASET}
+WHERE timestamp > NOW() - INTERVAL '90' DAY
+GROUP BY t, kind
+ORDER BY t
+FORMAT JSON`;
+
+export interface StatsRow {
+  t: string; kind: string; n: number; strokes: number; seconds: number; typed: number; peak: number;
+}
+
+async function stats(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const json = (body: unknown, maxAge = 300) => Response.json(body, {
+    headers: { "Cache-Control": `public, max-age=${maxAge}` },
+  });
+  if (!env.STATS_TOKEN || !env.ACCOUNT_ID) return json({ configured: false }, 0);
+
+  const cache = caches.default;
+  const key = new Request(new URL("/api/stats", request.url));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+
+  const res = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${env.ACCOUNT_ID}/analytics_engine/sql`,
+    { method: "POST", headers: { Authorization: `Bearer ${env.STATS_TOKEN}` }, body: STATS_SQL },
+  );
+  if (!res.ok) {
+    console.log(JSON.stringify({ event: "stats_query_failed", status: res.status, body: (await res.text()).slice(0, 500) }));
+    return json({ configured: true, error: "query failed" }, 0);
+  }
+  const { data } = await res.json<{ data: Record<string, unknown>[] }>();
+  const rows: StatsRow[] = data.map((r) => ({
+    t: String(r.t), kind: String(r.kind), n: Number(r.n), strokes: Number(r.strokes),
+    seconds: Number(r.seconds), typed: Number(r.typed), peak: Number(r.peak),
+  }));
+  const out = json({ configured: true, rows });
+  ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
 }
