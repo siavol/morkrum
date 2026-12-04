@@ -1,5 +1,7 @@
 # Morkrum
 
+**▶ Try it: [morkrum.siavol.workers.dev](https://morkrum.siavol.workers.dev)**
+
 A shared-sheet chat modeled on linked teletypes (named after the Morkrum Company, 1906).
 
 <p align="center"><img src="docs/screenshot.png" alt="Three people typing on one Morkrum sheet on a phone, each in their own ink" width="360"></p>
