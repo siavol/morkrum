@@ -39,8 +39,8 @@ Limits: 30 keystrokes per second per connection, 50,000 keystrokes per sheet (ol
 Anyone with a link can type on a sheet, and there is no Backspace. When something on a sheet has to go,
 open [`/admin`](https://morkrum.siavol.workers.dev/admin), enter the admin key and unlock the browser. From then
 on that browser shows a **tear off** button (scissors) in every room; it asks once, then erases the sheet for
-everyone. Nobody else sees the button. The key is the `ADMIN_TOKEN` secret of the Worker (set it in the Cloudflare
-dashboard under the Worker's *Settings → Variables and Secrets*, or with `wrangler secret put ADMIN_TOKEN`).
+everyone. Nobody else sees the button. The key is the `ADMIN_TOKEN` secret of the Worker. Like `STATS_TOKEN`, it is kept as a GitHub Actions secret
+(*Settings → Secrets and variables → Actions*) and CI uploads it to the Worker on every deploy.
 Without it, `/admin` cannot unlock anything. The same works from a terminal:
 
 ```sh
