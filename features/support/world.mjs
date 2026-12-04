@@ -41,11 +41,13 @@ class SheetWorld extends World {
   }
 
   /** Opens a fresh browser for `name` at `path`. */
-  async open(name, path, { phone = false } = {}) {
+  async open(name, path, { phone = false, stats } = {}) {
     const context = await browser.newContext(
       phone ? phoneOptions() : { viewport: { width: 900, height: 360 } },
     );
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE_URL });
+    // `stats` stands in for the usage data Cloudflare would return.
+    if (stats) await context.route("**/api/stats", (route) => route.fulfill({ json: stats }));
     const page = await context.newPage();
     await page.goto(BASE_URL + path);
     this.people.set(name, { context, page });

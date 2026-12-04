@@ -167,3 +167,39 @@ Then("{word} no longer sees a hint", async function (name) {
   await expect(page.locator("#alone")).toBeHidden();
   await expect(page.locator("#empty")).toBeHidden();
 });
+
+// ---- Usage stats --------------------------------------------------------------
+
+/** An hour bucket as Analytics Engine prints it: "2026-12-04 19:00:00" (UTC). */
+const hourAgo = (hours) => new Date(Date.now() - hours * 3600e3).toISOString().slice(0, 13).replace("T", " ") + ":00:00";
+
+Given("in the last hour {int} people joined a room and {int} of them typed {int} keystrokes",
+  function (people, typed, strokes) {
+    this.stats ??= { configured: true, rows: [] };
+    this.stats.rows.push(
+      { t: hourAgo(0), kind: "visit", n: people, typed, strokes, seconds: 600, peak: 0 },
+      { t: hourAgo(0), kind: "room", n: 1, typed: 1, strokes, seconds: 600, peak: 2 },
+    );
+  });
+
+Given("{int} days ago a room had {int} people at once", function (days, peak) {
+  this.stats ??= { configured: true, rows: [] };
+  this.stats.rows.push({ t: hourAgo(days * 24), kind: "room", n: 1, typed: 0, strokes: 0, seconds: 60, peak });
+});
+
+When("{word} opens the stats page", async function (name) {
+  await this.open(name, "/stats", { stats: this.stats ?? { configured: true, rows: [] } });
+});
+
+When("{word} opens the stats page on a server without stats", async function (name) {
+  await this.open(name, "/stats");
+});
+
+When("{word} picks {string}", async function (name, label) {
+  await this.page(name).getByRole("button", { name: label }).click();
+});
+
+Then(/^(\w+) sees (\d+) (rooms|people joined|of them typed|keystrokes|most at once)$/, async function (name, n, what) {
+  const tile = this.page(name).locator(".tile", { hasText: what });
+  await expect(tile.locator("b")).toHaveText(String(n));
+});

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morkrum · stats</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e1116; --panel: #0a0d11; --raised: #1b212a; --fg: #e8ebf0;
+    --muted: #7d8794; --faint: #4a5260; --line: #1e242d; --edge: #2b333f;
+    --ok: #46d483; --ink-1: #79b8ff; --ink-4: #ffb05a;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 var(--sans); }
+  a { color: inherit; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px max(3vw, 14px);
+    border-bottom: 1px solid var(--line); background: var(--panel); }
+  .brand { font: 700 15px var(--mono); color: var(--muted); text-decoration: none; }
+  .brand:hover { color: var(--fg); }
+  h1 { font: 700 15px var(--mono); margin: 0; }
+  h1::before { content: "/ "; color: var(--faint); }
+  .range { margin-left: auto; display: flex; gap: 6px; }
+  .range button { font: 500 13px var(--mono); background: transparent; border: 1px solid var(--edge); border-radius: 4px;
+    color: var(--muted); min-height: 34px; padding: 0 10px; cursor: pointer; }
+  .range button:hover { color: var(--fg); border-color: var(--ok); }
+  .range button[aria-pressed="true"] { color: var(--ok); border-color: var(--ok); box-shadow: 0 0 8px rgba(70, 212, 131, .25); }
+  main { max-width: 900px; margin: 0 auto; padding: 24px max(3vw, 14px) 40px; display: grid; gap: 22px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .tile { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; background: var(--panel); }
+  .tile b { display: block; font: 700 26px var(--mono); font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--muted); font-size: 13px; }
+  section h2 { font: 500 13px var(--mono); color: var(--muted); margin: 0 0 8px; }
+  svg { display: block; width: 100%; height: 160px; }
+  svg rect.bar { fill: var(--c); }
+  svg rect.bar:hover { filter: brightness(1.4); }
+  svg text { fill: var(--faint); font: 11px var(--mono); }
+  svg line { stroke: var(--line); }
+  #note { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 46em; }
+  #status { color: var(--ink-4); font: 500 13px var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">Morkrum</a>
+  <h1>stats</h1>
+  <div class="range" role="group" aria-label="Period">
+    <button data-range="day">24 hours</button>
+    <button data-range="week">7 days</button>
+    <button data-range="quarter">90 days</button>
+  </div>
+</header>
+<main>
+  <p id="status" hidden></p>
+  <div class="tiles">
+    <div class="tile"><b id="rooms">–</b><span>rooms</span></div>
+    <div class="tile"><b id="people">–</b><span>people joined</span></div>
+    <div class="tile"><b id="typists">–</b><span>of them typed</span></div>
+    <div class="tile"><b id="strokes">–</b><span>keystrokes</span></div>
+    <div class="tile"><b id="peak">–</b><span>most at once</span></div>
+  </div>
+  <section><h2>People joined</h2><svg id="chart-people" style="--c: var(--ink-1)"></svg></section>
+  <section><h2>Keystrokes</h2><svg id="chart-strokes" style="--c: var(--ok)"></svg></section>
+  <p id="note">Counts only: no room names, no names of people, nothing anyone typed.
+    A room is counted when its last person leaves. Times are in your time zone.</p>
+</main>
+<script>
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const RANGES = {
+  day:     { span: DAY,      step: "hour" },
+  week:    { span: 7 * DAY,  step: "day" },
+  quarter: { span: 90 * DAY, step: "day" },
+};
+const fmt = new Intl.NumberFormat("en");
+let rows = [];
+
+/** Start of the local hour or day that contains `ms`. */
+function bucket(ms, step) {
+  const d = new Date(ms);
+  if (step === "day") d.setHours(0, 0, 0, 0); else d.setMinutes(0, 0, 0);
+  return d.getTime();
+}
+
+function series(range) {
+  const { span, step } = RANGES[range];
+  const now = Date.now(), from = bucket(now - span + (step === "day" ? DAY : HOUR), step);
+  const buckets = new Map();
+  for (let t = from; t <= now; t = bucket(t + (step === "day" ? DAY + HOUR : HOUR), step)) {
+    buckets.set(t, { t, people: 0, strokes: 0 });
+  }
+  const total = { rooms: 0, people: 0, typists: 0, strokes: 0, peak: 0 };
+  for (const r of rows) {
+    const ms = Date.parse(r.t.replace(" ", "T") + (/[zZ+]/.test(r.t) ? "" : "Z"));
+    if (ms < from) continue;
+    const b = buckets.get(bucket(ms, step));
+    if (r.kind === "room") {
+      total.rooms += r.n;
+      total.peak = Math.max(total.peak, r.peak);
+    } else if (r.kind === "visit") {
+      total.people += r.n;
+      total.typists += r.typed;
+      total.strokes += r.strokes;
+      if (b) { b.people += r.n; b.strokes += r.strokes; }
+    }
+  }
+  return { total, points: [...buckets.values()], step };
+}
+
+function bars(svg, points, key, step) {
+  const W = 900, H = 160, pad = 18, n = points.length;
+  const max = Math.max(1, ...points.map((p) => p[key]));
+  const w = W / n;
+  const label = (t) => step === "hour"
+    ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
+  const every = Math.ceil(n / 8);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.innerHTML = `<line x1="0" x2="${W}" y1="${H - pad}" y2="${H - pad}"/>` + points.map((p, i) => {
+    const h = (p[key] / max) * (H - pad - 14);
+    return `<rect class="bar" x="${i * w + w * 0.12}" y="${H - pad - h}" width="${w * 0.76}" height="${h}">` +
+      `<title>${label(p.t)}: ${fmt.format(Math.round(p[key]))}</title></rect>` +
+      (i % every === 0 ? `<text x="${i * w}" y="${H - 4}">${label(p.t)}</text>` : "");
+  }).join("") + `<text x="${W}" y="11" text-anchor="end">${fmt.format(Math.round(max))}</text>`;
+}
+
+function show(range) {
+  for (const b of document.querySelectorAll(".range button")) b.setAttribute("aria-pressed", b.dataset.range === range);
+  const { total, points, step } = series(range);
+  for (const k of Object.keys(total)) document.getElementById(k).textContent = fmt.format(Math.round(total[k]));
+  bars(document.getElementById("chart-people"), points, "people", step);
+  bars(document.getElementById("chart-strokes"), points, "strokes", step);
+  history.replaceState(null, "", "#" + range);
+}
+
+function say(text) {
+  const s = document.getElementById("status");
+  s.textContent = text;
+  s.hidden = !text;
+}
+
+document.querySelector(".range").addEventListener("click", (e) => {
+  if (e.target.dataset.range) show(e.target.dataset.range);
+});
+
+(async () => {
+  const range = RANGES[location.hash.slice(1)] ? location.hash.slice(1) : "week";
+  try {
+    const res = await (await fetch("/api/stats")).json();
+    if (!res.configured) say("Stats are not set up on this server yet.");
+    else if (res.error) say("Could not load stats right now.");
+    rows = res.rows ?? [];
+  } catch {
+    say("Could not load stats right now.");
+  }
+  show(range);
+})();
+</script>
+</body>
+</html>

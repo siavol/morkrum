@@ -90,6 +90,13 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # For the /stats page: a read-only token (Account Analytics: Read).
+          secrets: |
+            STATS_TOKEN
+            ACCOUNT_ID
+        env:
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: npx playwright install --with-deps chromium
       - name: Smoke specs against the live site
         run: npm test -- --tags @smoke --format html:reports/smoke.html
