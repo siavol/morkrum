@@ -117,6 +117,8 @@ export class Room extends DurableObject<Env> {
   private lastStroke = 0;      // ms
   /** Someone with letters on the sheet changed their name: store it with the next flush. */
   private renamed = false;
+  /** Set while the sheet is being erased: leaving must not write it back. */
+  private erasing = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -195,12 +197,14 @@ export class Room extends DurableObject<Env> {
   /** Nobody has typed for KEEP_DAYS: tear off the sheet. */
   async alarm() {
     const due = this.lastStroke + this.keepMs;
-    if (this.users.size > 0 || Date.now() < due) {
-      // Someone is here (or typed since): check again later.
-      await this.ctx.storage.setAlarm(Math.max(due, Date.now() + 60_000));
+    if (Date.now() < due) {
+      // People typed since this alarm was set: check again at the new due time.
+      await this.ctx.storage.setAlarm(due);
       return;
     }
     this.event("sheet_expired", { sheet: this.log.length });
+    // Anyone still looking reconnects to a blank sheet. (4001: no "torn off" notice.)
+    this.disconnectAll(4001, "The sheet expired");
     await this.erase("expired");
   }
 
@@ -208,12 +212,22 @@ export class Room extends DurableObject<Env> {
   async tearOff(): Promise<number> {
     const n = this.log.length;
     this.event("sheet_torn_off", { sheet: n });
-    for (const ws of [...this.users.keys()]) {
-      try { ws.close(4000, "The sheet was torn off"); } catch {}
-      this.users.delete(ws);
-    }
+    this.disconnectAll(4000, "The sheet was torn off");
     await this.erase("torn");
     return n;
+  }
+
+  /** Close every socket, counting each visit as a normal leave would, but storing nothing. */
+  private disconnectAll(code: number, reason: string) {
+    this.erasing = true;
+    try {
+      for (const ws of [...this.users.keys()]) {
+        this.leave(ws);
+        try { ws.close(code, reason); } catch {}
+      }
+    } finally {
+      this.erasing = false;
+    }
   }
 
   private async erase(why: "expired" | "torn") {
@@ -325,7 +339,10 @@ export class Room extends DurableObject<Env> {
       const old = user.name;
       user.name = this.freeName(name, user);
       this.authors.set(user.id, public_(user));
-      if (this.typed.has(user.id)) this.renamed = true;
+      if (this.typed.has(user.id)) {
+        this.renamed = true;
+        this.flushTimer ??= setTimeout(() => this.flush(), FLUSH_MS);
+      }
       this.event("rename", { from: old, to: user.name });
       this.broadcast({ rename: { u: user.id, name: user.name } });
     }
@@ -351,7 +368,7 @@ export class Room extends DurableObject<Env> {
       });
       this.count("room", [this.strokes, roomSeconds, this.peak, this.people, this.returned ? 1 : 0]);
       // Last one out: make sure everything typed is on disk. The sheet stays.
-      this.ctx.waitUntil(this.flush());
+      if (!this.erasing) this.ctx.waitUntil(this.flush());
     }
     // Someone who only looked leaves no trace.
     if (!this.typed.has(user.id)) this.authors.delete(user.id);

@@ -467,8 +467,15 @@ function room(name) {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
   }
   // Tear off: the button shows only where /admin stored the admin key.
-  const adminKey = localStorage.getItem("morkrum-admin");
+  let adminKey = localStorage.getItem("morkrum-admin");
   $("tear").hidden = !adminKey;
+  // Locking or unlocking on /admin applies to rooms already open in other tabs too.
+  addEventListener("storage", (e) => {
+    if (e.key !== null && e.key !== "morkrum-admin") return;
+    adminKey = localStorage.getItem("morkrum-admin");
+    $("tear").hidden = !adminKey;
+    if (!adminKey) $("confirm").hidden = true;
+  });
   $("tear").onclick = () => { $("confirm").hidden = false; $("keep").focus(); };
   $("keep").onclick = () => { $("confirm").hidden = true; };
   $("tear-yes").onclick = async () => {

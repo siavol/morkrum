@@ -41,6 +41,12 @@ Feature: Rooms
     And Krum joins the room
     Then Krum sees an empty sheet
 
+  Scenario: A tab left open does not keep the sheet forever
+    Given Morton is in a new room
+    When Morton types "anyone?"
+    And nobody comes by for longer than a sheet is kept
+    Then Morton sees an empty sheet
+
   Scenario: Someone who comes back later can carry on
     Given Morton is in a new room
     When Morton types "first"
