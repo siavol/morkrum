@@ -313,6 +313,8 @@ Then("{word} sees the GitHub mark on the same row as the Share button", async fu
   const share = await page.locator("#share").boundingBox();
   const mid = (b) => b.y + b.height / 2;
   expect(Math.abs(mid(gh) - mid(share))).toBeLessThan(4);
+});
+
 // ---- Usage stats --------------------------------------------------------------
 
 /** An hour bucket as Analytics Engine prints it: "2026-12-04 19:00:00" (UTC). */
