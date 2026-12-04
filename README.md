@@ -4,6 +4,8 @@
 
 A shared-sheet chat modeled on linked teletypes (named after the Morkrum Company, 1906).
 
+<p align="center"><img src="docs/screenshot.png" alt="Three people typing on one Morkrum sheet on a phone, each in their own ink" width="360"></p>
+
 - One shared sheet per room. No send button: every key you press prints for everyone at once.
 - People can type at the same time; letters land in the order the server receives them.
 - Each participant prints in their own colour under a name from teletype history (click yours to change it).

@@ -4,72 +4,140 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Morkrum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
+  /* Night Shift: an operator's console at night. Always dark. */
   :root {
-    --bg: #fff; --fg: #1d1d1f; --muted: #8a8a8e; --line: #e5e5ea;
-    /* Inks: each at least 4.5:1 against the page in its theme. */
-    --ink-0: #b02a1d; --ink-1: #2a55a0; --ink-2: #1e7046; --ink-3: #7d3a9c;
-    --ink-4: #a44300; --ink-5: #0f6e78; --ink-6: #8a4524; --ink-7: #a3305f;
-    --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+    --bg: #0e1116; --panel: #0a0d11; --raised: #1b212a; --fg: #e8ebf0;
+    --muted: #7d8794; --faint: #4a5260; --line: #1e242d; --edge: #2b333f;
+    --ok: #46d483; --wait: #ffb05a;
+    /* Inks: bright enough to read on --bg, told apart by lightness too. */
+    --ink-0: #ff7b72; --ink-1: #79b8ff; --ink-2: #56d68f; --ink-3: #c6a0ff;
+    --ink-4: #ffb05a; --ink-5: #4fd3dc; --ink-6: #e3a77c; --ink-7: #ff8ac4;
+    --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #161618; --fg: #ececf0; --muted: #8a8a8e; --line: #2c2c30;
-      --ink-0: #ff8a7a; --ink-1: #8ab4ff; --ink-2: #6fd39b; --ink-3: #d4a1f0;
-      --ink-4: #ffa86b; --ink-5: #5fd4dc; --ink-6: #e0a77e; --ink-7: #ff8fc0; }
-  }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
-    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  button { font: inherit; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px;
-    background: transparent; color: inherit; cursor: pointer; }
+    font: 14px/1.4 var(--sans); }
+  button { font: 600 14px var(--sans); min-height: 40px; padding: 0 14px; border: 1px solid var(--edge);
+    border-radius: 8px; background: var(--raised); color: inherit; cursor: pointer; }
   button:hover { border-color: var(--muted); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
 
   /* Home */
   #home { display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 16px; height: 100%; padding: 24px; text-align: center; }
-  #home h1 { font: 600 28px var(--mono); margin: 0; }
-  #home p { margin: 0; color: var(--muted); max-width: 32em; }
+    gap: 18px; min-height: 100%; padding: 24px; text-align: center; }
+  #home h1 { font: 700 30px var(--mono); margin: 0; }
+  #home h1::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: 4px;
+    vertical-align: -0.12em; background: var(--ok); box-shadow: 0 0 10px var(--ok);
+    animation: blink 1s steps(1) infinite; }
+  #home p { margin: 0; max-width: 34em; }
+  #home .lead { font-size: 16px; line-height: 1.55; }
+  #home .small { color: var(--muted); font-size: 13px; }
+  .steps { margin: 4px 0; padding: 0; list-style: none; counter-reset: s; width: 100%; max-width: 30em;
+    display: grid; gap: 12px; text-align: left; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+  .steps li::before { content: counter(s); font: 700 14px/26px var(--mono); text-align: center;
+    border: 1px solid var(--edge); border-radius: 6px; color: var(--ink-2); height: 26px; }
+  .steps b { color: var(--fg); font-weight: 600; }
+  #new.console { min-height: 44px; padding: 0 22px; font: 700 15px var(--mono); color: var(--ok); border-color: var(--ok);
+    box-shadow: 0 0 10px rgba(70, 212, 131, .2); }
+  #new.console:hover { background: rgba(70, 212, 131, .1); }
 
   /* Room */
   #room { display: flex; flex-direction: column; height: 100%; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px;
-    border-bottom: 1px solid var(--line); }
-  #roomname { font: 600 15px var(--mono); }
-  #who { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1; font-size: 13px; color: var(--muted); }
-  #who .u { font-weight: 600; white-space: nowrap; }
-  #who .me { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px;
-    border: 0; padding: 0; background: none; font: inherit; font-weight: 600; }
-  #who input { font: inherit; font-weight: 600; width: 11em; padding: 1px 4px;
-    border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
-  #status { font-size: 13px; color: var(--muted); }
-  #scroller { flex: 1; overflow-y: auto; padding: 16px; cursor: text; }
-  #sheet { max-width: 72ch; margin: 0 auto; font: 16px/1.5 var(--mono);
-    white-space: pre-wrap; overflow-wrap: anywhere; min-height: 100%; }
-  #caret { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom;
-    background: var(--fg); animation: blink 1s steps(1) infinite; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px max(3vw, 14px);
+    border-bottom: 1px solid var(--line); background: var(--panel); }
+  .brand { font: 700 15px var(--mono); color: var(--muted); }
+  #roomname { font: 700 15px var(--mono); }
+  #roomname::before { content: "/ "; color: var(--faint); }
+  #share { order: 3; }
+  #alone, #empty { max-width: calc(72ch + 9px); width: 100%; margin: 0 auto 14px; color: var(--muted); font-size: 14px; line-height: 2; }
+  #alone button { min-height: 30px; padding: 0 8px; margin: 0 2px; vertical-align: 1px; }
+  /* Console buttons: mono, hairline, lit on hover. */
+  button.console { display: inline-flex; align-items: center; gap: 7px; font: 500 13px var(--mono);
+    background: transparent; border: 1px solid var(--edge); border-radius: 4px; color: var(--muted); min-height: 34px; padding: 0 10px; }
+  button.console:hover { color: var(--fg); border-color: var(--ok); box-shadow: 0 0 8px rgba(70, 212, 131, .25); }
+  #scroller { flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 28px max(3vw, 14px) 40px; cursor: text; }
+  /* The dashed edge marks column 72. */
+  #sheet { max-width: calc(72ch + 9px); margin: 0 auto; padding-right: 8px; border-right: 1px dashed #232a34;
+    font: 16px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; flex: 1 0 auto; width: 100%; }
+  #sheet span.new { animation: glow 1.1s ease-out; }
+  @keyframes glow { from { filter: brightness(1.8); text-shadow: 0 0 10px currentColor; } to { filter: none; text-shadow: none; } }
+  #caret { display: inline-block; width: 0.6em; height: 1.15em; vertical-align: text-bottom;
+    background: currentColor; box-shadow: 0 0 8px currentColor; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
+
+  /* Line lamp and who's here, in the header */
+  .lamp { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); white-space: nowrap;
+    font: 500 12px var(--mono); }
+  .lamp i { width: 8px; height: 8px; border-radius: 1px; /* square, so it is not mistaken for a person */ background: var(--wait); box-shadow: 0 0 8px var(--wait);
+    animation: pulse .6s ease-in-out infinite alternate; }
+  .lamp.on i { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: none; }
+  #who { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+    gap: 6px 16px; font: 500 13px var(--mono); }
+  #who .u { flex: none; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; min-height: 28px; }
+  #who .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  #who .typing .dot { animation: pulse .45s ease-in-out infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.6); } }
+  #who .you { font-size: 11px; color: var(--muted); }
+  #who .me { cursor: pointer; border: 0; padding: 0; background: none; font: inherit; min-height: 28px; }
+  #who .me:hover .nm { text-decoration: underline dotted; text-underline-offset: 3px; }
+  #who input { font: inherit; width: 11em; padding: 3px 6px; border: 1px solid var(--edge);
+    border-radius: 4px; background: var(--raised); }
   #input { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0;
     border: 0; padding: 0; resize: none; font-size: 16px; /* 16px stops iOS zoom */ }
-  .hint { color: var(--muted); font-family: system-ui, sans-serif; font-size: 13px; }
   [hidden] { display: none !important; }
+
+  @media (max-width: 640px) {
+    .brand { display: none; }
+    #roomname::before { content: ""; }
+    #scroller { padding: 16px 14px 24px; }
+    #sheet { font-size: 14.5px; border-right: 0; padding-right: 0; }
+    header { padding: 8px 14px; }
+    #share { order: 0; margin-left: auto; }
+    #who { order: 5; flex-basis: 100%; flex-wrap: nowrap; justify-content: flex-start;
+      overflow-x: auto; scrollbar-width: none; }
+    .lamp:not(.flash) #status { display: none; }  /* the lamp alone is enough on a phone, except for share feedback */
+    .lamp.flash #status { white-space: normal; overflow-wrap: anywhere; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #caret, #sheet span.new, .lamp i, #who .typing .dot, #home h1::after { animation: none; }
+  }
 </style>
 </head>
 <body>
 
 <main id="home" hidden>
   <h1>Morkrum</h1>
-  <p>One shared sheet. No send button: every key you press prints for everyone at once.</p>
-  <button id="new">New sheet</button>
+  <p class="lead">A chat on linked teletypes. Everyone types on one shared sheet, and every key
+    you press prints on all screens the moment you press it.</p>
+  <ol class="steps">
+    <li><span><b>Start a sheet.</b> You get a room with its own link.</span></li>
+    <li><span><b>Share the link</b> with friends. Whoever opens it is on the line.</span></li>
+    <li><span><b>Type together.</b> There is no send button and no backspace. Type at the same
+      time and your letters braid together, each in its own ink.</span></li>
+  </ol>
+  <button id="new" class="console">New sheet</button>
+  <p class="small">No sign-up. Nothing is kept: when the last person leaves, the sheet is gone.</p>
 </main>
 
 <main id="room" hidden>
   <header>
+    <span class="brand">Morkrum</span>
     <span id="roomname"></span>
-    <button id="share">Share</button>
+    <span class="lamp" id="lamp"><i></i><span id="status"></span></span>
     <div id="who" aria-label="Who's here"></div>
-    <span id="status"></span>
+    <button id="share" class="console"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>share link</span></button>
   </header>
   <div id="scroller">
+    <p id="alone" hidden>You're the only one on the line. <button id="invite" class="console"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>share link</span></button>
+      with a friend, then start typing: every key prints on all screens at once.</p>
+    <p id="empty" hidden>Just start typing. Every key prints for everyone at once.</p>
     <div id="sheet"><span id="caret"></span></div>
   </div>
   <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off"
@@ -114,6 +182,14 @@ function room(name) {
   let editing = false;
 
   // Share
+  $("invite").onclick = () => $("share").click();
+  // A first-time hint while the sheet is blank.
+  function hint() {
+    const blank = strokes === 0;
+    const others = [...users.entries()].some(([id, u]) => u.here && id !== me);
+    $("alone").hidden = !(blank && me && !others);
+    $("empty").hidden = !(blank && me && others);
+  }
   $("share").onclick = async () => {
     const url = location.href;
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
@@ -125,24 +201,60 @@ function room(name) {
       flash("Link copied");
     } catch { flash(url); }
   };
+  // The lamp: green and "On line" while connected, amber while not.
+  let line = "Connecting…";
+  function setLine(text, on) {
+    line = text;
+    status.textContent = text;
+    $("lamp").classList.toggle("on", on);
+  }
   function flash(text) {
     status.textContent = text;
-    setTimeout(() => { if (status.textContent === text) status.textContent = ""; }, 2000);
+    $("lamp").classList.add("flash");
+    setTimeout(() => {
+      if (status.textContent !== text) return;
+      status.textContent = line;
+      $("lamp").classList.remove("flash");
+    }, 2000);
   }
 
   // Who's here
   function renderWho() {
     if (editing) return;
     who.replaceChildren();
+    whoEls.clear();
     for (const [id, u] of users) {
       if (!u.here) continue;
       const el = document.createElement(id === me ? "button" : "span");
       el.className = "u" + (id === me ? " me" : "");
       el.style.color = inkOf(u);
-      el.textContent = id === me ? `${u.name} (you)` : u.name;
-      if (id === me) { el.title = "Click to change your name"; el.onclick = editName; }
+      const dot = document.createElement("i");
+      dot.className = "dot";
+      const nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = u.name;
+      el.append(dot, nm);
+      if (id === me) {
+        const you = document.createElement("span");
+        you.className = "you";
+        you.textContent = " (you)";
+        el.append(you);
+        el.title = "Click to change your name";
+        el.onclick = editName;
+      }
       who.append(el);
+      whoEls.set(id, el);
     }
+    hint();
+  }
+  // A pulsing dot shows who is typing right now.
+  const whoEls = new Map(), typingTimers = new Map();
+  function typing(u) {
+    const el = whoEls.get(u);
+    if (!el) return;
+    el.classList.add("typing");
+    clearTimeout(typingTimers.get(u));
+    typingTimers.set(u, setTimeout(() => el.classList.remove("typing"), 700));
   }
   function editName() {
     editing = true;
@@ -171,22 +283,27 @@ function room(name) {
   function atBottom() {
     return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
   }
-  function stroke(u, k, frag) {
+  function stroke(u, k, frag, fresh) {
     const user = users.get(u);
     if (k === "\n") { frag.append("\n"); return; }
     const span = document.createElement("span");
     span.textContent = k;
     span.dataset.u = u;
+    if (fresh) span.className = "new";
     if (user) span.style.color = inkOf(user);
     frag.append(span);
   }
   function print(u, k) {
     const stick = atBottom();
     const frag = document.createDocumentFragment();
-    stroke(u, k, frag);
+    stroke(u, k, frag, true);
     sheet.insertBefore(frag, caret);
+    const user = users.get(u);
+    if (user) caret.style.color = inkOf(user);  // the print head takes the last typist's ink
+    typing(u);
     // Each stroke is one node; drop the oldest past the limit, as the server does.
     for (strokes++; strokes > MAX_STROKES; strokes--) sheet.firstChild.remove();
+    if (strokes === 1) hint();
     if (stick) scroller.scrollTop = scroller.scrollHeight;
   }
   function reprint(log) {
@@ -195,6 +312,9 @@ function room(name) {
     strokes = log.length;
     frag.append(caret);
     sheet.replaceChildren(frag);
+    const last = log.length && users.get(log[log.length - 1][1]);
+    caret.style.color = last ? inkOf(last) : "var(--fg)";
+    hint();
     scroller.scrollTop = scroller.scrollHeight;
   }
   // Hover a letter to see who typed it.
@@ -205,12 +325,12 @@ function room(name) {
 
   // Connection
   function connect() {
-    status.textContent = retry ? "Reconnecting…" : "Connecting…";
+    setLine(retry ? "Reconnecting…" : "Connecting…", false);
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(name)}`);
     ws.onmessage = (e) => onMessage(JSON.parse(e.data));
     ws.onclose = () => {
-      status.textContent = "Disconnected, retrying…";
+      setLine("Off line, retrying…", false);
       for (const u of users.values()) u.here = false;
       renderWho();
       setTimeout(connect, Math.min(10000, 500 * 2 ** retry++));
@@ -220,7 +340,7 @@ function room(name) {
     if (m.k !== undefined) return print(m.u, m.k);
     if (m.hello) {
       retry = 0;
-      status.textContent = "";
+      setLine("On line", true);
       me = m.hello.you;
       users.clear();
       // Authors include people who have left, so their letters keep a name and ink.
