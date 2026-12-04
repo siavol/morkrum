@@ -23,3 +23,10 @@ Feature: Usage stats
   Scenario: Before stats are set up, the page says so
     When Ilya opens the stats page on a server without stats
     Then Ilya reads "Stats are not set up on this server yet."
+
+  Scenario: Sheets that live on are counted too
+    Given 3 hours ago someone came back to a sheet that still had letters
+    And yesterday 2 sheets were erased
+    When Ilya opens the stats page
+    Then Ilya sees 1 came back to a sheet
+    And Ilya sees 2 sheets erased

@@ -63,11 +63,15 @@
     <div class="tile"><b id="typists">–</b><span>of them typed</span></div>
     <div class="tile"><b id="strokes">–</b><span>keystrokes</span></div>
     <div class="tile"><b id="peak">–</b><span>most at once</span></div>
+    <div class="tile"><b id="returned">–</b><span>came back to a sheet</span></div>
+    <div class="tile"><b id="erased">–</b><span>sheets erased</span></div>
   </div>
   <section><h2>People joined</h2><svg id="chart-people" style="--c: var(--ink-1)"></svg></section>
   <section><h2>Keystrokes</h2><svg id="chart-strokes" style="--c: var(--ok)"></svg></section>
   <p id="note">Counts only: no room names, no names of people, nothing anyone typed.
-    A room is counted when its last person leaves. Times are in your time zone.</p>
+    A room is counted each time its last person leaves; "came back to a sheet" counts the times
+    people opened a room that still had letters from before. A sheet is erased 30 days after its
+    last keystroke. Times are in your time zone.</p>
 </main>
 <script>
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -103,7 +107,7 @@ function series(range) {
   for (let t = from; t <= now; t = next(t, step)) {
     buckets.set(t, { t, people: 0, strokes: 0 });
   }
-  const total = { rooms: 0, people: 0, typists: 0, strokes: 0, peak: 0 };
+  const total = { rooms: 0, people: 0, typists: 0, strokes: 0, peak: 0, returned: 0, erased: 0 };
   for (const r of rows) {
     const ms = Date.parse(r.t.replace(" ", "T") + (/[zZ+]/.test(r.t) ? "" : "Z"));
     if (ms < from) continue;
@@ -111,6 +115,9 @@ function series(range) {
     if (r.kind === "room") {
       total.rooms += r.n;
       total.peak = Math.max(total.peak, r.peak);
+      total.returned += r.returned || 0;
+    } else if (r.kind === "sheet") {
+      total.erased += r.n;
     } else if (r.kind === "visit") {
       total.people += r.n;
       total.typists += r.typed;

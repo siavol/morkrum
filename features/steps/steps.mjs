@@ -1,5 +1,6 @@
 import { Given, When, Then } from "@cucumber/cucumber";
 import { expect } from "@playwright/test";
+import { ADMIN_KEY, BASE_URL, KEEP_SECONDS } from "../support/world.mjs";
 
 const TYPING_DELAY = 50; // ms between keys, under the server's 30 keys/second limit
 
@@ -346,7 +347,73 @@ When("{word} picks {string}", async function (name, label) {
   await this.page(name).getByRole("button", { name: label }).click();
 });
 
-Then(/^(\w+) sees (\d+) (rooms|people joined|of them typed|keystrokes|most at once)$/, async function (name, n, what) {
+Then(/^(\w+) sees (\d+) (rooms|people joined|of them typed|keystrokes|most at once|came back to a sheet|sheets erased)$/, async function (name, n, what) {
   const tile = this.page(name).locator(".tile", { hasText: what });
   await expect(tile.locator("b")).toHaveText(String(n));
+});
+
+Given("{int} hours ago someone came back to a sheet that still had letters", function (hours) {
+  this.stats ??= { configured: true, rows: [] };
+  this.stats.rows.push(
+    { t: hourAgo(hours), kind: "room", n: 1, typed: 0, strokes: 0, seconds: 60, peak: 1, returned: 1 },
+  );
+});
+
+Given("yesterday {int} sheets were erased", function (n) {
+  this.stats ??= { configured: true, rows: [] };
+  this.stats.rows.push({ t: hourAgo(24), kind: "sheet", n, typed: 0, strokes: 0, seconds: 0, peak: 0 });
+});
+
+// ---- Keeping the sheet --------------------------------------------------------
+
+When("nobody comes by for longer than a sheet is kept", async function () {
+  await new Promise((r) => setTimeout(r, (KEEP_SECONDS + 3) * 1000));
+});
+
+// ---- Tearing off the sheet ----------------------------------------------------
+
+async function unlock(world, name, key) {
+  const page = await world.open(name, "/admin");
+  await page.getByLabel("Admin key").fill(key);
+  await page.getByRole("button", { name: "unlock this browser" }).click();
+  return page;
+}
+
+When("{word} unlocks the admin page with the key {string}", async function (name, key) {
+  await unlock(this, name, key);
+});
+
+When("{word} unlocks the admin page with the right key", async function (name) {
+  await unlock(this, name, ADMIN_KEY);
+});
+
+Given("{word}, with the admin key, and {word} are in a new room", async function (admin, other) {
+  this.newRoom();
+  const page = await unlock(this, admin, ADMIN_KEY);
+  await expect(page.getByText("This browser is unlocked.")).toBeVisible();
+  await page.goto(`${BASE_URL}/r/${this.room}`);
+  await page.locator("#who .me").waitFor();
+  await this.join(other);
+});
+
+When("{word} tears off the sheet", async function (name) {
+  const page = this.page(name);
+  await page.getByRole("button", { name: "Tear off the sheet" }).click();
+  await page.getByRole("button", { name: "tear off", exact: true }).click();
+});
+
+When("{word} starts to tear off the sheet but keeps it", async function (name) {
+  const page = this.page(name);
+  await page.getByRole("button", { name: "Tear off the sheet" }).click();
+  await expect(page.getByText("Tear off this sheet?")).toBeVisible();
+  await page.getByRole("button", { name: "keep it" }).click();
+  await expect(page.getByText("Tear off this sheet?")).toBeHidden();
+});
+
+Then("{word} sees no tear off button", async function (name) {
+  await expect(this.page(name).getByRole("button", { name: "Tear off the sheet" })).toBeHidden();
+});
+
+Then("{word} sees a tear off button", async function (name) {
+  await expect(this.page(name).getByRole("button", { name: "Tear off the sheet" })).toBeVisible();
 });

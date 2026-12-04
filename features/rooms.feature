@@ -1,6 +1,7 @@
 Feature: Rooms
-  A room is just a link. It lives while someone is in it;
-  when the last person leaves, the sheet is gone.
+  A room is just a link. The sheet stays when everyone leaves, so a link posted
+  somewhere still shows the talk to whoever comes by later. It is erased once
+  nobody has typed on it for 30 days. (In these scenarios: a few seconds.)
 
   @smoke
   Scenario: Starting a new sheet
@@ -23,12 +24,30 @@ Feature: Rooms
     And Baudot hovers over the letter "b"
     And Baudot sees the tooltip "Krum"
 
-  Scenario: The sheet is gone when everyone leaves
+  Scenario: The sheet waits for whoever comes next
+    Given Morton is in a new room
+    When Morton types "see you later"
+    And Morton leaves the room
+    And Krum joins the room
+    Then Krum sees the sheet "see you later"
+    And Krum reads "Kept for"
+    And Krum reads "after the last keystroke."
+
+  Scenario: A sheet nobody types on is erased
     Given Morton is in a new room
     When Morton types "ephemeral"
     And Morton leaves the room
+    And nobody comes by for longer than a sheet is kept
     And Krum joins the room
     Then Krum sees an empty sheet
+
+  Scenario: Someone who comes back later can carry on
+    Given Morton is in a new room
+    When Morton types "first"
+    And Morton leaves the room
+    And Krum joins the room
+    And Krum types " second"
+    Then the sheet reads "first second"
 
   Scenario: Leaving a room for the home page
     Given Morton is in a new room

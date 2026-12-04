@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Morkrum · admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e1116; --panel: #0a0d11; --fg: #e8ebf0; --muted: #7d8794; --faint: #4a5260; --line: #1e242d; --edge: #2b333f;
+    --ok: #46d483; --ink-0: #ff7b72; --ink-1: #79b8ff;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); }
+  [hidden] { display: none !important; }
+  main { max-width: 34em; margin: 0 auto; padding: 12vh 20px 40px; display: grid; gap: 14px; }
+  h1 { font: 700 26px var(--mono); margin: 0 0 6px; }
+  h1 a { color: var(--muted); text-decoration: none; }
+  p { margin: 0; color: var(--muted); }
+  label { display: grid; gap: 6px; font: 13px var(--mono); color: var(--muted); }
+  input { font: 14px var(--mono); padding: 9px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; color: var(--fg); width: 100%; }
+  button { font: 500 13px var(--mono); background: transparent; border: 1px solid var(--edge); border-radius: 4px;
+    color: var(--muted); min-height: 38px; padding: 0 12px; cursor: pointer; justify-self: start; }
+  button:hover { color: var(--fg); border-color: var(--ok); box-shadow: 0 0 8px rgba(70, 212, 131, .25); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
+  #state { font: 500 14px var(--mono); color: var(--fg); }
+  #state.on { color: var(--ok); }
+  #msg { color: var(--ink-0); font: 13px var(--mono); min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1><a href="/">Morkrum</a> admin</h1>
+  <p id="state">This browser is locked.</p>
+  <p>Unlocked, this browser shows a <b>tear off</b> button in every room. It erases the sheet
+    for everyone, for when something on it has to go. Nobody else sees the button.</p>
+  <form id="unlock">
+    <label>Admin key <input id="key" type="password" autocomplete="current-password" required></label>
+  </form>
+  <button id="go" form="unlock">unlock this browser</button>
+  <button id="lock" hidden>lock this browser</button>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const KEY = "morkrum-admin";
+function render() {
+  const on = !!localStorage.getItem(KEY);
+  $("state").textContent = on ? "This browser is unlocked." : "This browser is locked.";
+  $("state").classList.toggle("on", on);
+  $("unlock").hidden = $("go").hidden = on;
+  $("lock").hidden = !on;
+}
+$("unlock").onsubmit = async (e) => {
+  e.preventDefault();
+  const key = $("key").value.trim();
+  const res = await fetch("/api/admin", { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+  if (res && res.ok) {
+    localStorage.setItem(KEY, key);
+    $("key").value = "";
+    $("msg").textContent = "";
+  } else {
+    $("msg").textContent = res && res.status === 404 ? "No admin key is set on this server." : "That key is not right.";
+  }
+  render();
+};
+$("lock").onclick = () => { localStorage.removeItem(KEY); render(); };
+render();
+</script>
+</body>
+</html>
