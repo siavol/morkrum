@@ -139,8 +139,16 @@ Then("Who's here shows {string} and {string} to {word}", async function (a, b, n
   await expect(this.page(name).locator("#who .u")).toHaveText([a, b]);
 });
 
+// The tooltip is "<name> · <time>"; these check the name part.
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 Then("{word} sees the tooltip {string}", async function (name, tooltip) {
-  await expect(this.page(name).locator("#sheet span[title]").first()).toHaveAttribute("title", tooltip);
+  await expect(this.page(name).locator("#sheet span[title]").first())
+    .toHaveAttribute("title", new RegExp(`^${esc(tooltip)}( · .+)?$`));
+});
+
+Then("{word} sees the tooltip {string} with the time", async function (name, tooltip) {
+  await expect(this.page(name).locator("#sheet span[title]").first())
+    .toHaveAttribute("title", new RegExp(`^${esc(tooltip)} · \\d{2}:\\d{2}$`));
 });
 
 Then("the letters {string} are in the colour {word} sees for them", async function (letters, viewer) {
@@ -168,6 +176,143 @@ Then("{word} no longer sees a hint", async function (name) {
   await expect(page.locator("#empty")).toBeHidden();
 });
 
+// ---- Phone keyboards that compose words --------------------------------------
+// Gboard and similar keyboards send each letter as an update to a word "in
+// composition", committed only on space or Enter. Chromium's IME input
+// reproduces exactly those events.
+
+async function ime(world, name) {
+  const p = world.people.get(name);
+  p.cdp ??= await p.context.newCDPSession(p.page);
+  return p.cdp;
+}
+
+When("{word} taps the sheet and starts a word {string} on the phone keyboard", async function (name, word) {
+  const page = this.page(name);
+  await page.locator("#scroller").tap();
+  const cdp = await ime(this, name);
+  let part = "";
+  for (const ch of word) {
+    part += ch;
+    await cdp.send("Input.imeSetComposition", { text: part, selectionStart: part.length, selectionEnd: part.length });
+    await page.waitForTimeout(TYPING_DELAY);
+  }
+  this.composing = word;
+});
+
+Then("{word} sees the sheet {string} before {word} finishes the word", async function (viewer, text, _typist) {
+  await expect.poll(() => sheetText(this.page(viewer))).toBe(text);
+});
+
+When("{word} finishes the word with a space", async function (name) {
+  const cdp = await ime(this, name);
+  await cdp.send("Input.insertText", { text: this.composing + " " });
+  await this.page(name).waitForTimeout(300);
+});
+
+When(/^the phone keyboard corrects the word to "([^"]*)" as \w+ presses (?:space|"[^"]*")$/, async function (text) {
+  const [name] = [...this.people.entries()].find(([, p]) => p.cdp);
+  const cdp = await ime(this, name);
+  await cdp.send("Input.insertText", { text });
+  await this.page(name).waitForTimeout(300);
+});
+
+// ---- Time marks ---------------------------------------------------------------
+
+Given("{word} and {word} are in a new room where a pause is {int} seconds", async function (a, b, s) {
+  this.newRoom(`?pause=${s}`);
+  await this.join(a);
+  await this.join(b);
+});
+
+Given("{word} is in a new room where a pause is {int} seconds", async function (name, s) {
+  this.newRoom(`?pause=${s}`);
+  await this.join(name);
+});
+
+When("nobody types for {int} seconds", async function (s) {
+  await new Promise((r) => setTimeout(r, s * 1000));
+});
+
+Then("{word} sees {int} time mark(s)", async function (name, n) {
+  const marks = this.page(name).locator("#sheet .stamp");
+  await expect(marks).toHaveCount(n);
+  for (const t of await marks.evaluateAll((els) => els.map((el) => el.dataset.time))) {
+    expect(t).toMatch(/^\d{2}:\d{2}$/);
+  }
+});
+
+// The text from a mark to the end of that line.
+const lineAfter = (mark) => {
+  let text = "";
+  for (let n = mark.nextSibling; n && n.textContent !== "\n" && !n.classList?.contains("stamp"); n = n.nextSibling) {
+    text += n.textContent;
+  }
+  return text;
+};
+
+Then("the time mark is above the line {string}", async function (line) {
+  for (const [, { page }] of this.people) {
+    await expect.poll(() => page.locator("#sheet .stamp").first().evaluate(lineAfter)).toBe(line);
+  }
+});
+
+Then("the last time mark is above the line {string}", async function (line) {
+  for (const [, { page }] of this.people) {
+    await expect.poll(() => page.locator("#sheet .stamp").last().evaluate(lineAfter)).toBe(line);
+  }
+});
+
+// ---- Leaving a room -----------------------------------------------------------
+
+When("{word} clicks {string} in the header", async function (name, label) {
+  await this.page(name).locator("header").getByRole("link", { name: label }).click();
+});
+
+When("{word} tabs to {string} in the header and presses Enter", async function (name, label) {
+  const page = this.page(name);
+  const link = page.locator("header").getByRole("link", { name: label });
+  for (let i = 0; i < 10 && !(await link.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+});
+
+When("{word} taps {string} in the header", async function (name, label) {
+  await this.page(name).locator("header").getByRole("link", { name: label }).tap();
+});
+
+Then("{word} is on the home page", async function (name) {
+  const page = this.page(name);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "New sheet" })).toBeVisible();
+});
+
+Then("Who's here shows only {word} to {word}", async function (who, viewer) {
+  await expect(this.page(viewer).locator("#who .u")).toHaveText([`${who} (you)`]);
+});
+
+// ---- Source code ------------------------------------------------------------
+
+Then("the visitor sees a {string} link to {string}", async function (label, url) {
+  const link = this.page("visitor").getByRole("link", { name: label });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", url);
+});
+
+Then("{word} sees a {string} link to {string} in the header", async function (name, label, url) {
+  const link = this.page(name).locator("header").getByRole("link", { name: label });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", url);
+});
+
+Then("{word} sees the GitHub mark on the same row as the Share button", async function (name) {
+  const page = this.page(name);
+  const gh = await page.locator("header .gh").boundingBox();
+  const share = await page.locator("#share").boundingBox();
+  const mid = (b) => b.y + b.height / 2;
+  expect(Math.abs(mid(gh) - mid(share))).toBeLessThan(4);
 // ---- Usage stats --------------------------------------------------------------
 
 /** An hour bucket as Analytics Engine prints it: "2026-12-04 19:00:00" (UTC). */

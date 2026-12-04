@@ -28,13 +28,15 @@ class SheetWorld extends World {
   people = new Map();   // name -> { context, page }
   room = null;
 
-  newRoom() {
+  /** A fresh room; `query` (like "?pause=3") is added to everyone's link. */
+  newRoom(query = "") {
     this.room = `test-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}`;
+    this.query = query;
   }
 
   /** Opens a fresh browser for `name` in the current room. */
   async join(name, opts) {
-    const page = await this.open(name, `/r/${this.room}`, opts);
+    const page = await this.open(name, `/r/${this.room}${this.query ?? ""}`, opts);
     // Joined once the server has greeted us and our name is listed.
     await page.locator("#who .me").waitFor();
     return page;

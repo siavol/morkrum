@@ -10,6 +10,7 @@ A shared-sheet chat modeled on linked teletypes (named after the Morkrum Company
 - People can type at the same time; letters land in the order the server receives them.
 - Each participant prints in their own colour under a name from teletype history (click yours to change it).
 - No Backspace: what is printed stays printed. No paste either.
+- After two minutes of silence the sheet prints the time between lines, as a teletype stamping the clock. Hover a letter to see who typed it and when.
 - Nothing is stored. A room lives in memory while someone is in it; when the last person leaves, the sheet is gone.
 
 ## How it works

@@ -65,8 +65,8 @@ interface User {
   limited?: boolean;
 }
 
-/** A keystroke: [seq, user id, character]. */
-type Stroke = [number, number, string];
+/** A keystroke: [seq, user id, character, server time in whole seconds since the epoch]. */
+type Stroke = [number, number, string, number];
 
 /**
  * One Room per sheet. It lives in memory while at least one socket is open:
@@ -155,10 +155,11 @@ export class Room extends DurableObject<Env> {
       user.limited = false;
       user.strokes++;
       this.strokes++;
-      const stroke: Stroke = [++this.seq, user.id, msg.k];
+      // The server's clock, not the typist's, so everyone's marks agree.
+      const stroke: Stroke = [++this.seq, user.id, msg.k, Math.floor(Date.now() / 1000)];
       this.log.push(stroke);
       if (this.log.length > MAX_LOG) this.log.splice(0, this.log.length - MAX_LOG);
-      this.broadcast({ s: stroke[0], u: stroke[1], k: stroke[2] });
+      this.broadcast({ s: stroke[0], u: stroke[1], k: stroke[2], t: stroke[3] });
     } else if (typeof msg.name === "string") {
       const name = cleanName(msg.name);
       if (!name || name === user.name) return;

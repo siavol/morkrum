@@ -16,5 +16,12 @@
     "logs": { "enabled": true },
     "traces": { "enabled": true }
   },
+  // Pull requests get their own Preview (CI runs `wrangler preview`), with
+  // separate rooms. Bindings are not inherited, so the room binding is repeated.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+    }
+  },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }
