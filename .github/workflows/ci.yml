@@ -2,7 +2,7 @@ name: CI
 
 # Every pull request and every push to main runs the specs.
 # A push to main that passes them deploys to Cloudflare and runs the smoke specs
-# against the live site.
+# against the live site, https://morkrum.storks.cloud.
 on:
   pull_request:
   push:
@@ -143,7 +143,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.deployment-url }}   # shown as "View deployment" on GitHub
+      url: https://morkrum.storks.cloud   # shown as "View deployment" on GitHub
     concurrency:
       group: production
       cancel-in-progress: false
@@ -174,7 +174,7 @@ jobs:
       - name: Smoke specs against the live site
         run: npm test -- --tags @smoke --format html:reports/smoke.html
         env:
-          BASE_URL: ${{ steps.deploy.outputs.deployment-url }}
+          BASE_URL: https://morkrum.storks.cloud
       - name: Upload the smoke report
         if: always()
         uses: actions/upload-artifact@v7

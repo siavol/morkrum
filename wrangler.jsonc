@@ -5,10 +5,15 @@
   "compatibility_date": "2026-12-01",
   // Variables added in the Cloudflare dashboard survive deploys (secrets always do).
   "keep_vars": true,
+  // Served at morkrum.storks.cloud (a Workers Custom Domain: Cloudflare makes the DNS record and the
+  // certificate on deploy). workers.dev stays on: it redirects page loads there (src/index.ts),
+  // and the smoke specs and PR previews use it.
+  "routes": [{ "pattern": "morkrum.storks.cloud", "custom_domain": true }],
+  "workers_dev": true,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/r/*", "/ws/*", "/api/*"]
+    "run_worker_first": ["/", "/stats", "/admin", "/r/*", "/ws/*", "/api/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "ROOM", "class_name": "Room" }]
