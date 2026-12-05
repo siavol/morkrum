@@ -26,7 +26,7 @@ export default {
     // Old links (tweets, bookmarks) open the same page on the new address. Only page loads move:
     // a tab still open on the old address keeps its WebSocket and API calls working.
     if (url.hostname === OLD_HOST && request.method === "GET" && !url.pathname.startsWith("/ws/") && !url.pathname.startsWith("/api/")) {
-      return Response.redirect(HOME + url.pathname + url.search, 301);
+      return Response.redirect(HOME + url.pathname + url.search, 302);
     }
     if (url.pathname === "/api/stats") return stats(request, env, ctx);
     if (url.pathname === "/api/admin") return admin(request, env) ?? new Response(null, { status: 204 });

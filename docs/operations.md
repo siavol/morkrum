@@ -40,7 +40,7 @@ For the reports, GitHub Pages must serve the `gh-pages` branch (Settings → Pag
 
 The live site is `https://morkrum.storks.cloud`, a Workers Custom Domain declared in `wrangler.jsonc`
 (`storks.cloud` is a zone in the same Cloudflare account; the deploy creates the DNS record and certificate).
-The old `https://morkrum.siavol.workers.dev` stays on: page loads there get a 301 to the same path on the new
+The old `https://morkrum.siavol.workers.dev` stays on: page loads there get a 302 (temporary, so browsers don't remember it) to the same path on the new
 address, while WebSocket and API calls are still served, so tabs left open keep working. The smoke specs
 run against the new address; previews live at
 `pr-<n>-morkrum.siavol.workers.dev` and are not redirected.
