@@ -23,3 +23,7 @@ Feature: The old address
   Scenario: The stats behind the page still answer on the old address
     When someone opens "/api/stats" on the old address
     Then it is not sent anywhere else
+
+  Scenario: The checks after a deploy can stay on the old address
+    When the checks after a deploy open "/" on the old address
+    Then it is not sent anywhere else

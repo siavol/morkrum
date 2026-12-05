@@ -19,13 +19,17 @@ const ROOM_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** The live site. Pages opened on the old workers.dev address are sent here. */
 const HOME = "https://morkrum.storks.cloud";
 const OLD_HOST = "morkrum.siavol.workers.dev";
+const STAY_HEADER = "X-Morkrum-Stay";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     // Old links (tweets, bookmarks) open the same page on the new address. Only page loads move:
     // a tab still open on the old address keeps its WebSocket and API calls working.
-    if (url.hostname === OLD_HOST && request.method === "GET" && !url.pathname.startsWith("/ws/") && !url.pathname.startsWith("/api/")) {
+    // The smoke specs after a deploy ask to stay (STAY_HEADER): the new address sits behind the
+    // zone's bot protection, which challenges GitHub's runners, while workers.dev does not.
+    if (url.hostname === OLD_HOST && request.method === "GET" && !url.pathname.startsWith("/ws/") && !url.pathname.startsWith("/api/")
+        && !request.headers.has(STAY_HEADER)) {
       return Response.redirect(HOME + url.pathname + url.search, 302);
     }
     if (url.pathname === "/api/stats") return stats(request, env, ctx);

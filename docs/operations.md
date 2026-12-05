@@ -42,7 +42,8 @@ The live site is `https://morkrum.storks.cloud`, a Workers Custom Domain declare
 (`storks.cloud` is a zone in the same Cloudflare account; the deploy creates the DNS record and certificate).
 The old `https://morkrum.siavol.workers.dev` stays on: page loads there get a 302 (temporary, so browsers don't remember it) to the same path on the new
 address, while WebSocket and API calls are still served, so tabs left open keep working. The smoke specs
-run against the new address; previews live at
+run against the workers.dev deployment URL with an `X-Morkrum-Stay` header, which skips that redirect:
+the `storks.cloud` zone has bot protection on, and it challenges GitHub's runners. Previews live at
 `pr-<n>-morkrum.siavol.workers.dev` and are not redirected.
 
 ## Tearing off a sheet
