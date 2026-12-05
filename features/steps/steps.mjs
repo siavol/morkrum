@@ -513,6 +513,10 @@ When("someone opens {string} on the old address", async function (path) {
   this.response = await fetch(`http://${await oldAddress()}${path}`, { redirect: "manual" });
 });
 
+When("the checks after a deploy open {string} on the old address", async function (path) {
+  this.response = await fetch(`http://${await oldAddress()}${path}`, { redirect: "manual", headers: { "X-Morkrum-Stay": "1" } });
+});
+
 Then("they are sent to {string}", function (url) {
   // 302, not 301: browsers don't remember it, so the old address can be given back later.
   expect(this.response.status).toBe(302);

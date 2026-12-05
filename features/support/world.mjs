@@ -12,6 +12,9 @@ export const KEEP_SECONDS = 8;
 export const ADMIN_KEY = "spec-admin-key";
 // Point BASE_URL at a running server (or a deployed one) to skip starting wrangler.
 export const BASE_URL = process.env.BASE_URL ?? `http://localhost:${PORT}`;
+// The smoke specs run against the old workers.dev address (the new one challenges GitHub's
+// runners as bots); this header tells it not to send the browser to the new address.
+export const STAY_HEADERS = process.env.STAY_ON_OLD_ADDRESS ? { "X-Morkrum-Stay": "1" } : {};
 
 let server, oldServer, browser;
 
@@ -58,7 +61,7 @@ class SheetWorld extends World {
   /** Opens a fresh browser for `name` at `path`. */
   async open(name, path, { phone = false, stats } = {}) {
     const context = await browser.newContext(
-      phone ? phoneOptions() : { viewport: { width: 900, height: 360 } },
+      { ...(phone ? phoneOptions() : { viewport: { width: 900, height: 360 } }), extraHTTPHeaders: STAY_HEADERS },
     );
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE_URL });
     // `stats` stands in for the usage data Cloudflare would return.
