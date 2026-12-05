@@ -1,6 +1,6 @@
 import { Given, When, Then } from "@cucumber/cucumber";
 import { expect } from "@playwright/test";
-import { ADMIN_KEY, BASE_URL, KEEP_SECONDS } from "../support/world.mjs";
+import { ADMIN_KEY, BASE_URL, KEEP_SECONDS, oldAddress } from "../support/world.mjs";
 
 const TYPING_DELAY = 50; // ms between keys, under the server's 30 keys/second limit
 
@@ -505,4 +505,34 @@ When("{word} makes the window shorter", async function (name) {
 
 Then("{word} still sees the top of the sheet", async function (name) {
   await expect.poll(() => this.page(name).locator("#scroller").evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+// ---- The old address ------------------------------------------------------
+
+When("someone opens {string} on the old address", async function (path) {
+  this.response = await fetch(`http://${await oldAddress()}${path}`, { redirect: "manual" });
+});
+
+Then("they are sent to {string}", function (url) {
+  // 302, not 301: browsers don't remember it, so the old address can be given back later.
+  expect(this.response.status).toBe(302);
+  expect(this.response.headers.get("location")).toBe(url);
+});
+
+Then("it is not sent anywhere else", function () {
+  expect(this.response.status).not.toBe(301);
+  expect(this.response.status).not.toBe(302);
+  expect(this.response.headers.get("location")).toBeNull();
+});
+
+When("a tab on the old address connects to the room {string}", async function (room) {
+  const ws = new WebSocket(`ws://${await oldAddress()}/ws/${room}`);
+  this.opened = await new Promise((resolve) => {
+    ws.onopen = () => { ws.close(); resolve(true); };
+    ws.onerror = () => resolve(false);
+  });
+});
+
+Then("the connection opens", function () {
+  expect(this.opened).toBe(true);
 });

@@ -1,6 +1,6 @@
 # Morkrum
 
-**▶ Try it: [morkrum.siavol.workers.dev](https://morkrum.siavol.workers.dev)**
+**▶ Try it: [morkrum.storks.cloud](https://morkrum.storks.cloud)**
 
 A chat that behaves like two linked teletypes: one shared sheet, no send button,
 every key you press prints for everyone right away.

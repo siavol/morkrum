@@ -13,7 +13,16 @@ export const ADMIN_KEY = "spec-admin-key";
 // Point BASE_URL at a running server (or a deployed one) to skip starting wrangler.
 export const BASE_URL = process.env.BASE_URL ?? `http://localhost:${PORT}`;
 
-let server, browser;
+let server, oldServer, browser;
+
+// The old address (morkrum.siavol.workers.dev) can't be reached locally, so a second
+// `wrangler dev` pretends to be it: --local-upstream sets the hostname the Worker sees.
+const OLD_PORT = String(Number(PORT) + 1);
+export async function oldAddress() {
+  oldServer ??= startWrangler(OLD_PORT, ["--local-upstream", "morkrum.siavol.workers.dev"]);
+  await oldServer;
+  return `localhost:${OLD_PORT}`;
+}
 
 BeforeAll(async function () {
   if (!process.env.BASE_URL) server = await startWrangler();
@@ -25,6 +34,7 @@ AfterAll(async function () {
   await browser?.close();
   // wrangler starts workerd children: stop the whole process group.
   if (server) process.kill(-server.pid, "SIGTERM");
+  if (oldServer) process.kill(-(await oldServer).pid, "SIGTERM");
 });
 
 class SheetWorld extends World {
@@ -90,10 +100,10 @@ After(async function () {
   for (const name of [...this.people.keys()]) await this.leave(name);
 });
 
-function startWrangler() {
+function startWrangler(port = PORT, extra = []) {
   return new Promise((resolve, reject) => {
-    const proc = spawn("npx", ["wrangler", "dev", "--port", PORT, "--show-interactive-dev-session=false",
-      "--var", `KEEP_SECONDS:${KEEP_SECONDS}`, "--var", `ADMIN_TOKEN:${ADMIN_KEY}`], {
+    const proc = spawn("npx", ["wrangler", "dev", "--port", port, "--show-interactive-dev-session=false",
+      "--var", `KEEP_SECONDS:${KEEP_SECONDS}`, "--var", `ADMIN_TOKEN:${ADMIN_KEY}`, ...extra], {
       env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true, // own process group, so AfterAll can stop wrangler and workerd together

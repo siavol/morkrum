@@ -16,9 +16,18 @@ export interface Env {
 
 const ROOM_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
+/** The live site. Pages opened on the old workers.dev address are sent here. */
+const HOME = "https://morkrum.storks.cloud";
+const OLD_HOST = "morkrum.siavol.workers.dev";
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    // Old links (tweets, bookmarks) open the same page on the new address. Only page loads move:
+    // a tab still open on the old address keeps its WebSocket and API calls working.
+    if (url.hostname === OLD_HOST && request.method === "GET" && !url.pathname.startsWith("/ws/") && !url.pathname.startsWith("/api/")) {
+      return Response.redirect(HOME + url.pathname + url.search, 302);
+    }
     if (url.pathname === "/api/stats") return stats(request, env, ctx);
     if (url.pathname === "/api/admin") return admin(request, env) ?? new Response(null, { status: 204 });
     const tear = url.pathname.match(/^\/api\/rooms\/([^/]+)\/tear-off$/);
